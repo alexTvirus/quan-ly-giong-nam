@@ -11,6 +11,7 @@ export type Lot = {
   nguoiCay: string;
   ghiChu: string;
   clientId: string;
+  /** Do người cấy nhập tay sau; không có thì undefined (đừng hiển thị). */
   ngaySanSang?: string;
   trangThaiLo?: 'HOAT_DONG' | 'DA_HUY';
   lyDoHuy?: string;
@@ -41,7 +42,8 @@ export type DashboardSettings = {
 export type Tab = 'home' | 'lots' | 'kho' | 'stats' | 'admin';
 /** Trạng thái BỊCH dùng để lọc thống kê. */
 export type StatBucket = 'all' | 'AVAILABLE' | 'RESERVED' | 'SOLD';
-export type LotStatus = 'SanSang' | 'ChuaSanSang' | 'HetHang' | 'DaHuy';
+/** Lô đã tạo + có ngày cấy là SanSang ngay; không còn "chưa sẵn bán". */
+export type LotStatus = 'SanSang' | 'HetHang' | 'DaHuy';
 
 export type ChatUi =
   | { type: 'open_stats'; from: string; to: string; strain_id?: number; bucket?: string; status?: string }

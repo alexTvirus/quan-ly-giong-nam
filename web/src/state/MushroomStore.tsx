@@ -48,20 +48,22 @@ export type MushroomStore = {
   stGiong: string; setStGiong: (v: string) => void; stTrangThai: string; setStTrangThai: (v: string) => void;
   today: string;
   tonKho: (maLo: string) => number; daBan: (maLo: string) => number; daDat: (maLo: string) => number;
-  statusOf: (lot: Lot) => 'SanSang' | 'ChuaSanSang' | 'HetHang' | 'DaHuy';
-  ngaySanSang: (lot: Lot) => string;
+  statusOf: (lot: Lot) => 'SanSang' | 'HetHang' | 'DaHuy';
+  ngaySanSang: (lot: Lot) => string | undefined;
   totalTon: number; sapSanSang: Lot[]; choLay: number; daBanTheoCaiDat: number;
   filteredLots: Lot[]; khoTotalPages: number; khoSafePage: number; paginatedLots: Lot[];
   activeKhoFilters: { label: string; clear: () => void }[];
   selected: Lot | undefined; selectedAllocs: Alloc[]; sameTypeOthers: Lot[];
   statsData: StatsDto | null; statsLoading: boolean; statsError: string;
   stBucket: StatBucket; setStBucket: (v: StatBucket) => void;
-  previewLots: Lot[]; fSoNgayMacDinh: number;
+  previewLots: Lot[];
+  fNgaySanSang: string; setFNgaySanSang: (v: string) => void;
+  pendingCreate: boolean; setPendingCreate: (v: boolean) => void; confirmCreateLot: () => Promise<void>;
   clearKhoFilters: () => void; goToKhoAll: () => void; goToKhoWithStatus: (s: string) => void; openLotDetail: (maLo: string) => void;
   reloadRecords: () => Promise<void>;
   saveSettings: () => Promise<void>; restoreDefaultSettings: () => Promise<void>;
-  saveStrain: (id: number | null, v: { name: string; code: string; shelfDays: number }) => Promise<boolean>;
-  createLot: (payload: { maGiong: string; tongKg: number; tongBich: number; ngayCay: string; nguoiCay: string; ghiChu: string }) => Promise<void>;
+  saveStrain: (id: number | null, v: { name: string; code: string }) => Promise<boolean>;
+  createLot: (payload: { maGiong: string; tongKg: number; tongBich: number; ngayCay: string; nguoiCay: string; ghiChu: string }) => Promise<boolean>;
   createAlloc: (payload: { maLo: string; ten: string; soBich: number; mode: 'RESERVE' | 'SELL'; ngayHenLay?: string }) => Promise<boolean>;
   changeAllocStatus: (a: Alloc, next: 'DA_BAN' | 'DA_HUY') => Promise<void>;
   startEditLot: (lot: Lot) => void; cancelEdit: () => void; confirmCancelLot: () => Promise<void>;
@@ -126,6 +128,9 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   const [fKg, setFKg] = useState<number>(30);
   const [fBich, setFBich] = useState<number>(30);
   const [fNgayCay, setFNgayCay] = useState(todayISO());
+  const [fNgaySanSang, setFNgaySanSang] = useState(''); // chỉ dùng khi sửa lô; tạo mới luôn để trống (null)
+  const [pendingCreate, setPendingCreate] = useState(false);
+  const creatingRef = useRef(false); // chặn bấm liên tiếp tạo trùng lô
   const [fNguoiCay, setFNguoiCay] = useState('Anh Hùng');
   const [fGhiChu, setFGhiChu] = useState('');
   // Ngày sẵn bán do server tự tính (ngày cấy + số ngày ăn giống); form chỉ cần ngày cấy.
@@ -215,7 +220,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     if (settings.tonMode === 'ready' && statusOf(l) !== 'SanSang') return s;
     return s + Math.max(0, tonKho(l.maLo));
   }, 0), [lots, allocs, settings.tonMode]);
-  const sapSanSang = useMemo(() => lots.filter(l => { const d = diffDays(today, ngaySanSang(l)); return d >= 0 && d <= settings.sapNgay && tonKho(l.maLo) > 0 && l.trangThaiLo !== 'DA_HUY'; }), [lots, allocs, settings.sapNgay]);
+  const sapSanSang = useMemo(() => lots.filter(l => { const ns = ngaySanSang(l); if (!ns) return false; const d = diffDays(today, ns); return d >= 0 && d <= settings.sapNgay && tonKho(l.maLo) > 0 && l.trangThaiLo !== 'DA_HUY'; }), [lots, allocs, settings.sapNgay]);
   const choLay = useMemo(() => allocs.filter(a => {
     if (a.trangThai !== 'DAT_TRUOC') return false;
     if (settings.datMode === 'all') return true;
@@ -250,7 +255,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   const paginatedLots = filteredLots.slice((khoSafePage - 1) * 10, khoSafePage * 10);
   const activeKhoFilters: { label: string; clear: () => void }[] = [
     ...(filterGiong !== 'all' ? [{ label: `Loại giống: ${filterGiong}`, clear: () => setFilterGiong('all') }] : []),
-    ...(filterTrangThai !== 'all' ? [{ label: `Trạng thái: ${filterTrangThai === 'SanSang' ? 'Sẵn bán' : filterTrangThai === 'ChuaSanSang' ? 'Chưa sẵn bán' : filterTrangThai === 'DaHuy' ? 'Đã hủy' : 'Hết hàng'}`, clear: () => setFilterTrangThai('all') }] : []),
+    ...(filterTrangThai !== 'all' ? [{ label: `Trạng thái: ${filterTrangThai === 'SanSang' ? 'Sẵn bán' : filterTrangThai === 'DaHuy' ? 'Đã hủy' : 'Hết hàng'}`, clear: () => setFilterTrangThai('all') }] : []),
     ...(filterTuNgayCay || filterDenNgayCay ? [{ label: `Ngày cấy: ${filterTuNgayCay ? fmt(filterTuNgayCay) : '…'} – ${filterDenNgayCay ? fmt(filterDenNgayCay) : '…'}`, clear: () => { setFilterTuNgayCay(''); setFilterDenNgayCay(''); } }] : []),
     ...(filterTuNgayDat || filterDenNgayDat ? [{ label: `Ngày đặt phôi: ${filterTuNgayDat ? fmt(filterTuNgayDat) : '…'} – ${filterDenNgayDat ? fmt(filterDenNgayDat) : '…'}`, clear: () => { setFilterTuNgayDat(''); setFilterDenNgayDat(''); } }] : []),
     ...(searchLot ? [{ label: `Tìm: ${searchLot}`, clear: () => setSearchLot('') }] : []),
@@ -261,7 +266,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   const sameTypeOthers = selected ? lots.filter(l => l.maLo !== selected.maLo && l.maGiong === selected.maGiong && tonKho(l.maLo) > 0) : [];
 
   // Thống kê chạy ở server (cùng logic với Agent và MCP). Tải lại khi đổi bộ lọc hoặc dữ liệu lô/đặt/bán thay đổi.
-  const STATUS_TO_SERVER: Record<string, string> = { SanSang: 'READY', ChuaSanSang: 'NOT_READY', HetHang: 'SOLD_OUT', DaHuy: 'CANCELLED' };
+  const STATUS_TO_SERVER: Record<string, string> = { SanSang: 'READY', HetHang: 'SOLD_OUT', DaHuy: 'CANCELLED' };
   useEffect(() => {
     if (tab !== 'stats') return;
     let cancelled = false;
@@ -331,8 +336,8 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   }
 
   /** Thêm/sửa loại giống (tên + ký hiệu + số ngày ăn giống). Server kiểm tra trùng không phân biệt hoa thường. */
-  async function saveStrain(id: number | null, v: { name: string; code: string; shelfDays: number }) {
-    const body = { name: v.name.trim(), code: v.code.trim(), shelf_days: v.shelfDays };
+  async function saveStrain(id: number | null, v: { name: string; code: string }) {
+    const body = { name: v.name.trim(), code: v.code.trim() };
     try {
       if (id === null) await backend.createStrain(body); else await backend.updateStrain(id, body);
       await reloadRecords();
@@ -341,9 +346,9 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     } catch (e) { setToast(errMsg(e)); return false; }
   }
 
-  async function createLot(payload: { maGiong: string; tongKg: number; tongBich: number; ngayCay: string; nguoiCay: string; ghiChu: string }) {
+  async function createLot(payload: { maGiong: string; tongKg: number; tongBich: number; ngayCay: string; nguoiCay: string; ghiChu: string }): Promise<boolean> {
     const strain = giongs.find(c => c.ma === payload.maGiong);
-    if (!strain) { setFormError('Chưa chọn được loại giống.'); return; }
+    if (!strain) { setFormError('Chưa chọn được loại giống.'); return false; }
     const body = { strain_id: strain.id, total_kg: payload.tongKg, quantity: payload.tongBich, production_date: payload.ngayCay, planter: payload.nguoiCay, note: payload.ghiChu };
     setSaving(true); setSaveNote(''); setFormError('');
     try {
@@ -352,12 +357,28 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
       const lot = toLot(b);
       await reloadRecords();
       setSelectedLot(lot.maLo); setTab('lots'); setCreatedLotInfo(lot);
-      const msg = `Đã tạo lô ${lot.maLo} — ${lotGiongLabel(lot)}, ${lot.tongBich} bịch, sẵn bán ${fmt(lot.ngaySanSang || '')}.`;
+      const msg = `Đã tạo lô ${lot.maLo} — ${lotGiongLabel(lot)}, ${lot.tongBich} bịch.`;
       setToast(msg); speak(msg);
+      return true;
     } catch (e) {
       // Server là nơi chặn: sai giống, sai số, ngày tương lai... Hiện đúng lý do, không lưu tạm giả.
       setFormError(errMsg(e)); setToast(errMsg(e));
+      return false;
     } finally { setSaving(false); }
+  }
+
+  /** Xóa form sau khi tạo xong để không vô tình bấm tạo lại đúng lô đó. */
+  function resetCreateForm() {
+    setFGiong(giongs[0]?.ma || ''); setFKg(0); setFBich(0); setFNgayCay(todayISO()); setFNgaySanSang(''); setFGhiChu('');
+  }
+  async function confirmCreateLot() {
+    if (creatingRef.current || saving) return; // đã có một yêu cầu tạo đang chạy
+    creatingRef.current = true;
+    setPendingCreate(false);
+    try {
+      const ok = await createLot({ maGiong: fGiong, tongKg: fKg, tongBich: fBich, ngayCay: fNgayCay, nguoiCay: fNguoiCay.trim() || '—', ghiChu: fGhiChu });
+      if (ok) resetCreateForm();
+    } finally { creatingRef.current = false; }
   }
 
   async function createAlloc(payload: { maLo: string; ten: string; soBich: number; mode: 'RESERVE' | 'SELL'; ngayHenLay?: string }): Promise<boolean> {
@@ -386,13 +407,13 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     if (lot.trangThaiLo === 'DA_HUY') return;
     setEditingLotId(lot.maLo);
     setFGiong(lot.maGiong); setFKg(lot.tongKg); setFBich(lot.tongBich); setFNgayCay(lot.ngayCay);
-    setFNguoiCay(lot.nguoiCay); setFGhiChu(lot.ghiChu);
+    setFNguoiCay(lot.nguoiCay); setFGhiChu(lot.ghiChu); setFNgaySanSang(lot.ngaySanSang || '');
     setFormError(''); setCreatedLotInfo(null); setTab('lots');
   }
   function cancelEdit() {
     setEditingLotId(null); setFormError('');
     setFGiong(giongs[0]?.ma || ''); setFKg(30); setFBich(30); setFNgayCay(todayISO());
-    setFNguoiCay('Anh Hùng'); setFGhiChu('');
+    setFNguoiCay('Anh Hùng'); setFGhiChu(''); setFNgaySanSang('');
     setTab('kho');
   }
   async function confirmCancelLot() {
@@ -413,6 +434,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   function handleCreateLotForm(e: React.FormEvent) {
     e.preventDefault();
     if (!fKg || fKg <= 0) { setToast('Vui lòng nhập tổng kg lớn hơn 0.'); return; }
+    if (!fBich || fBich <= 0) { setToast('Vui lòng nhập số bịch lớn hơn 0.'); return; }
     if (!fNgayCay) { setToast('Vui lòng chọn ngày cấy.'); return; }
     if (editingLotId) {
       const lot = lots.find(l => l.maLo === editingLotId);
@@ -421,12 +443,12 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
       const used = daBan(lot.maLo) + daDat(lot.maLo);
       if (fBich < used) { setFormError('Không thể giảm tổng bịch xuống dưới số đã bán + đã đặt'); return; }
       setFormError('');
-      const updated: Lot = { ...lot, maGiong: fGiong, tongKg: fKg, tongBich: fBich, ngayCay: fNgayCay, nguoiCay: fNguoiCay.trim() || '—', ghiChu: fGhiChu };
+      const updated: Lot = { ...lot, maGiong: fGiong, tongKg: fKg, tongBich: fBich, ngayCay: fNgayCay, nguoiCay: fNguoiCay.trim() || '—', ghiChu: fGhiChu, ngaySanSang: fNgaySanSang || undefined };
       const finish = async () => {
         const strain = giongs.find(c => c.ma === updated.maGiong);
         setSaving(true);
         try {
-          await backend.updateBatch(updated.maLo, { strain_id: strain?.id, total_kg: updated.tongKg, quantity: updated.tongBich, production_date: updated.ngayCay, planter: updated.nguoiCay, note: updated.ghiChu });
+          await backend.updateBatch(updated.maLo, { strain_id: strain?.id, total_kg: updated.tongKg, quantity: updated.tongBich, production_date: updated.ngayCay, ready_date: fNgaySanSang || null, planter: updated.nguoiCay, note: updated.ghiChu });
           await reloadRecords();
           setEditingLotId(null); setSelectedLot(updated.maLo); setTab('kho');
           setToast(`Đã lưu thay đổi cho lô ${updated.maLo}.`); speak(`Đã lưu thay đổi cho lô ${updated.maLo}`);
@@ -436,7 +458,8 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
       finish();
       return;
     }
-    setCreatedLotInfo(null); createLot({ maGiong: fGiong, tongKg: fKg, tongBich: fBich, ngayCay: fNgayCay, nguoiCay: fNguoiCay.trim() || '—', ghiChu: fGhiChu });
+    // Tạo mới: luôn hỏi xác nhận trước khi ghi (tránh bấm nhầm / bấm liên tục tạo trùng).
+    setCreatedLotInfo(null); setPendingCreate(true);
   }
 
   function handleDatPhieu() {
@@ -489,7 +512,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     const g = strainId ? giongs.find(x => x.id === strainId) : undefined;
     setStGiong(g ? g.ma : 'all');
     setStBucket(bucket === 'AVAILABLE' || bucket === 'RESERVED' || bucket === 'SOLD' ? bucket : 'all');
-    setStTrangThai(({ READY: 'SanSang', NOT_READY: 'ChuaSanSang', SOLD_OUT: 'HetHang', CANCELLED: 'DaHuy' } as Record<string, string>)[status ?? ''] ?? 'all');
+    setStTrangThai(({ READY: 'SanSang', SOLD_OUT: 'HetHang', CANCELLED: 'DaHuy' } as Record<string, string>)[status ?? ''] ?? 'all');
     setTab('stats'); setAssistantOpen(false);
   }
   function startListening() {
@@ -502,8 +525,8 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     setListening(true);
   }
 
-  const fSoNgayMacDinh = giongs.find(c => c.ma === fGiong)?.soNgay || DEFAULT_SO_NGAY;
-  const previewLots = [...lots].filter(l => l.trangThaiLo !== 'DA_HUY').sort((a, b) => ngaySanSang(a).localeCompare(ngaySanSang(b))).slice(0, 3);
+  // Chỉ lô đã được nhập ngày sẵn bán (tay) và ngày đó chưa qua; lô không có ngày thì không xuất hiện ở đây.
+  const previewLots = lots.filter(l => l.trangThaiLo !== 'DA_HUY' && !!l.ngaySanSang && l.ngaySanSang >= today && tonKho(l.maLo) > 0).sort((a, b) => (a.ngaySanSang as string).localeCompare(b.ngaySanSang as string)).slice(0, 3);
 
   const { Home, Boxes, Store, BarChart3, Settings } = requireIcons();
   const navItems = [
@@ -537,7 +560,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     totalTon, sapSanSang, choLay, daBanTheoCaiDat,
     filteredLots, khoTotalPages, khoSafePage, paginatedLots, activeKhoFilters,
     selected, selectedAllocs, sameTypeOthers, statsData, statsLoading, statsError, stBucket, setStBucket,
-    previewLots, fSoNgayMacDinh,
+    previewLots, fNgaySanSang, setFNgaySanSang, pendingCreate, setPendingCreate, confirmCreateLot,
     clearKhoFilters, goToKhoAll, goToKhoWithStatus, openLotDetail,
     reloadRecords, saveSettings, restoreDefaultSettings,
     saveStrain, createLot, createAlloc, changeAllocStatus, startEditLot, cancelEdit, confirmCancelLot,

@@ -29,7 +29,7 @@ export const batches = sqliteTable(
     totalKg: real('total_kg').notNull(),
     quantity: integer('quantity').notNull(),
     productionDate: text('production_date').notNull(),
-    readyDate: text('ready_date').notNull(),
+    readyDate: text('ready_date'), // null = người cấy chưa nhập; nhập tay sau
     planter: text('planter').notNull().default(''),
     note: text('note').notNull().default(''),
     status: text('status', { enum: ['ACTIVE', 'CANCELLED'] }).notNull().default('ACTIVE'),

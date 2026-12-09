@@ -31,7 +31,8 @@ describe('Không phân biệt hoa thường', () => {
     const { svc, app } = await makeApp();
     const a = await svc.batches.split('20261201-01', { customer: 'X', quantity: 1, mode: 'reserve' }, manager);
     expect(a.status).toBe('DAT_TRUOC');
-    expect((await app.inject('/api/batches?status=not_ready')).json().length).toBe(3);
+    expect((await app.inject('/api/batches?status=ready')).json().length).toBe(3);
+    expect((await app.inject('/api/batches?status=not_ready')).statusCode).toBe(400); // không còn trạng thái "chưa sẵn bán"
     expect((await svc.stats.compute({ from: '2026-12-01', to: '2026-12-31', bucket: 'sold' })).items.every((x) => x.bucket === 'SOLD')).toBe(true);
   });
 });
@@ -87,7 +88,7 @@ describe('Thống kê / tìm kiếm theo giống, trạng thái bịch, ngày (c
   it('trạng thái lô kết hợp bucket; limit cắt bớt và báo truncated', async () => {
     const { svc } = await makeApp();
     const ready = await svc.stats.compute({ ...R, status: 'READY', bucket: 'AVAILABLE' });
-    expect(ready.items).toHaveLength(0); // chưa lô nào tới ngày sẵn bán
+    expect(ready.items).toHaveLength(3); // lô còn hàng là sẵn bán ngay, không phụ thuộc ngày sẵn bán
     const lim = await svc.stats.compute({ ...R, limit: 2 });
     expect([lim.items.length, lim.items_total, lim.items_truncated]).toEqual([2, 8, true]);
   });

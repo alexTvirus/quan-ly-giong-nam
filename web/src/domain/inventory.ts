@@ -1,12 +1,9 @@
-import { DEFAULT_SO_NGAY } from '../shared/constants';
-import { addDaysISO } from '../shared/utils/date';
 import type { Alloc, Lot, LotStatus } from '../shared/types';
 
 // Tồn kho KHÔNG lưu sẵn — luôn tính: Tổng bịch − Đã bán − Đã đặt.
 // Lô đã hủy = 0. Đây là quy tắc gốc của bản demo, giữ nguyên.
-export function ngaySanSangOf(lot: Lot) {
-  // Server luôn trả ready_date; fallback chỉ để an toàn.
-  return lot.ngaySanSang || addDaysISO(lot.ngayCay, DEFAULT_SO_NGAY);
+export function ngaySanSangOf(lot: Lot): string | undefined {
+  return lot.ngaySanSang || undefined; // không tự suy ra: null thì không hiển thị
 }
 
 export function daBanOf(allocs: Alloc[], maLo: string) {
@@ -27,8 +24,8 @@ export function tonKhoOf(lots: Lot[], allocs: Alloc[], maLo: string) {
   return lot.tongBich - used;
 }
 
-export function statusOfLot(lot: Lot, lots: Lot[], allocs: Alloc[], today: string): LotStatus {
+export function statusOfLot(lot: Lot, lots: Lot[], allocs: Alloc[], _today?: string): LotStatus {
   if (lot.trangThaiLo === 'DA_HUY') return 'DaHuy';
   if (tonKhoOf(lots, allocs, lot.maLo) <= 0) return 'HetHang';
-  return lot.ngayCay && ngaySanSangOf(lot) <= today ? 'SanSang' : 'ChuaSanSang';
+  return 'SanSang'; // còn hàng và chưa hủy là sẵn bán, không phụ thuộc ngày sẵn bán
 }

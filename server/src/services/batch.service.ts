@@ -15,7 +15,7 @@ import {
 
 export type BatchDto = {
   id: number; code: string; strain_id: number; strain_name: string; strain_code: string;
-  total_kg: number; quantity: number; production_date: string; ready_date: string;
+  total_kg: number; quantity: number; production_date: string; ready_date: string | null;
   planter: string; note: string; status: 'ACTIVE' | 'CANCELLED'; cancel_reason: string;
   sold: number; reserved: number; stock: number; readiness: Readiness; link: string;
   created_by: number | null; created_at: string; updated_at: string;
@@ -59,7 +59,7 @@ export class BatchService {
       return {
         id: b.id, code: b.code, strain_id: b.strainId, strain_name: strainName, strain_code: strainCode, total_kg: b.totalKg, quantity: b.quantity,
         production_date: b.productionDate, ready_date: b.readyDate, planter: b.planter, note: b.note, status: b.status,
-        cancel_reason: b.cancelReason, sold: s.sold, reserved: s.reserved, stock, readiness: readinessOf(b, stock, today), link: this.linkOf(b.code),
+        cancel_reason: b.cancelReason, sold: s.sold, reserved: s.reserved, stock, readiness: readinessOf(b, stock), link: this.linkOf(b.code),
         created_by: b.createdBy, created_at: b.createdAt, updated_at: b.updatedAt,
       };
     });
@@ -140,8 +140,9 @@ export class BatchService {
       if (!strain) throw notFound(`loại giống id=${input.strain_id}`);
       if (input.production_date > today) throw rule('Ngày cấy không được ở tương lai.');
       const quantity = input.quantity ?? Math.max(1, Math.round(input.total_kg)); // 1 kg = 1 bịch
-      // Ngày sẵn bán luôn tự tính = ngày cấy + số ngày ăn giống của loại giống (không nhập tay).
-      const readyDate = addDaysISO(input.production_date, strain.shelfDays);
+      // Ngày sẵn bán KHÔNG tự tính: người cấy nhập tay sau, mặc định null.
+      const readyDate = input.ready_date ?? null;
+      if (readyDate && readyDate < input.production_date) throw rule('Ngày sẵn sàng bán không được trước ngày cấy.');
 
       const id = this.db.transaction((tx) => {
         const now = new Date().toISOString();
@@ -173,8 +174,9 @@ export class BatchService {
       if (!strainRow) throw notFound('loại giống');
       const productionDate = input.production_date ?? cur.b.productionDate;
       if (productionDate > today) throw rule('Ngày cấy không được ở tương lai.');
-      // Đổi ngày cấy hoặc loại giống thì tính lại; không đổi thì giữ ngày đã tính lúc tạo.
-      const readyDate = input.production_date || input.strain_id ? addDaysISO(productionDate, strainRow.shelfDays) : cur.b.readyDate;
+      // undefined = giữ nguyên; null hoặc "" = xóa ngày sẵn bán; có giá trị = nhập tay.
+      const readyDate = input.ready_date === undefined ? cur.b.readyDate : input.ready_date || null;
+      if (readyDate && readyDate < productionDate) throw rule('Ngày sẵn sàng bán không được trước ngày cấy.');
       this.db.update(batches).set({
         strainId: input.strain_id ?? cur.b.strainId, totalKg: input.total_kg ?? cur.b.totalKg, quantity, productionDate, readyDate,
         planter: input.planter ?? cur.b.planter, note: input.note ?? cur.b.note, updatedAt: new Date().toISOString(),

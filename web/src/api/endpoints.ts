@@ -19,7 +19,7 @@ export type ChatHistory = {
 
 export type StatItemDto = {
   bucket: 'AVAILABLE' | 'RESERVED' | 'SOLD'; batch_code: string; strain_id: number; strain_name: string; quantity: number;
-  date: string; date_label: string; customer?: string; pickup_date?: string; readiness: string; ready_date: string; link: string;
+  date: string; date_label: string; customer?: string; pickup_date?: string; readiness: string; ready_date: string | null; link: string;
 };
 export type StatsDto = {
   from: string; to: string; total_batches: number; total_planted: number; sold: number; reserved: number; stock: number;

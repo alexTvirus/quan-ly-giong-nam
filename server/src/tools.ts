@@ -30,13 +30,14 @@ export const TOOLS: Record<ToolName, ToolDef> = {
   },
   create_batch: {
     name: 'create_batch', write: true,
-    description: 'Tạo lô giống mới. Cần strain_id (lấy từ list_strains; giống có tên và ký hiệu, vd "Sò tím 30" = t30), total_kg, production_date. Nếu thiếu quantity thì 1 kg = 1 bịch. Ngày sẵn bán tự tính = ngày cấy + số ngày ăn giống, không nhập.',
+    description: 'Tạo lô giống mới. Cần strain_id (lấy từ list_strains; giống có tên và ký hiệu, vd "Sò tím 30" = t30), total_kg, production_date. Nếu thiếu quantity thì 1 kg = 1 bịch. Lô tạo xong là sẵn bán ngay. ready_date (ngày sẵn bán) KHÔNG bắt buộc, mặc định null, không cần hỏi.',
     shape: {
       strain_id: z.number().int().positive().describe('id loại giống'),
       total_kg: z.number().positive().describe('tổng số kg'),
       quantity: z.number().int().positive().optional().describe('tổng số bịch (mặc định = số kg)'),
       production_date: isoDate.describe('ngày cấy YYYY-MM-DD, không ở tương lai'),
       planter: z.string().optional().describe('người cấy (mặc định là người đang đăng nhập)'),
+      ready_date: isoDate.optional().describe('ngày sẵn bán YYYY-MM-DD, KHÔNG bắt buộc, để trống nếu người dùng không nói'),
       note: z.string().optional(),
       idempotency_key: idem,
     },
@@ -44,10 +45,10 @@ export const TOOLS: Record<ToolName, ToolDef> = {
   },
   list_batches: {
     name: 'list_batches', write: false,
-    description: 'Danh sách lô giống kèm đã bán / đã đặt / tồn kho. Có thể lọc theo giống, trạng thái (READY sẵn bán, NOT_READY chưa sẵn bán, SOLD_OUT hết hàng, CANCELLED đã hủy), khoảng ngày cấy, từ khóa.',
+    description: 'Danh sách lô giống kèm đã bán / đã đặt / tồn kho. Có thể lọc theo giống, trạng thái (READY còn hàng, SOLD_OUT hết hàng, CANCELLED đã hủy), khoảng ngày cấy, từ khóa.',
     shape: {
       strain_id: z.number().int().positive().optional(),
-      status: z.string().optional().describe('READY | NOT_READY | SOLD_OUT | CANCELLED (không phân biệt hoa thường)'),
+      status: z.string().optional().describe('READY | SOLD_OUT | CANCELLED (không phân biệt hoa thường)'),
       from: isoDate.optional(), to: isoDate.optional(), q: z.string().optional(),
     },
     run: (svc, _ctx, a) => svc.batches.list(a),
@@ -85,7 +86,7 @@ export const TOOLS: Record<ToolName, ToolDef> = {
       from: isoDate, to: isoDate,
       strain_id: z.number().int().positive().optional(),
       strain: z.string().optional().describe('tên HOẶC ký hiệu giống, không phân biệt hoa thường (dùng khi chưa biết strain_id)'),
-      status: z.string().optional().describe('trạng thái LÔ: READY | NOT_READY | SOLD_OUT | CANCELLED'),
+      status: z.string().optional().describe('trạng thái LÔ: READY | SOLD_OUT | CANCELLED'),
       bucket: z.string().optional().describe('trạng thái BỊCH: AVAILABLE | RESERVED | SOLD | ALL (mặc định ALL)'),
       limit: z.number().int().positive().optional().describe('số dòng items tối đa'),
     },

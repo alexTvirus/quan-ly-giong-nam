@@ -20,7 +20,7 @@ paths:
     post:
       summary: Tạo lô
       parameters: [{ $ref: '#/components/parameters/IdemKey' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [strain_id, total_kg, production_date], properties: { strain_id: { type: integer }, total_kg: { type: number, exclusiveMinimum: 0 }, quantity: { type: integer, minimum: 1, description: mặc định = số kg }, production_date: { type: string, format: date, description: không ở tương lai }, planter: { type: string }, note: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [strain_id, total_kg, production_date], properties: { strain_id: { type: integer }, total_kg: { type: number, exclusiveMinimum: 0 }, quantity: { type: integer, minimum: 1, description: mặc định = số kg }, production_date: { type: string, format: date, description: không ở tương lai }, ready_date: { type: string, format: date, nullable: true, description: không bắt buộc; mặc định null; người cấy nhập tay sau }, planter: { type: string }, note: { type: string } } } } } }
       responses: { '201': { description: Đã tạo }, '200': { description: Replay theo Idempotency-Key }, '404': { description: strain_id không tồn tại }, '422': { description: Vi phạm luật nghiệp vụ } }
   /api/batches/{id}: { get: { summary: Chi tiết lô + danh sách chia, parameters: [{ $ref: '#/components/parameters/BatchId' }] }, patch: { summary: Sửa lô (không giảm bịch dưới đã bán + đã đặt; lô hủy không sửa), parameters: [{ $ref: '#/components/parameters/BatchId' }] } }
   /api/batches/{id}/split:

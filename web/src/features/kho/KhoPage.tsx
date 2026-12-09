@@ -15,7 +15,7 @@ export default function KhoPage() {
         <div className="flex flex-wrap gap-2">
           <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-[var(--line)] px-3"><Search size={18} className="shrink-0 text-[var(--muted)]" /><input value={s.searchLot} onChange={e => s.setSearchLot(e.target.value)} placeholder="Tìm mã lô, loại giống, tên người đặt…" className="w-full py-3 outline-none" /></div>
           <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] px-3 py-1 text-[14px] font-semibold">Loại giống <select value={s.filterGiong} onChange={e => s.setFilterGiong(e.target.value)} className="py-2 font-semibold"><option value="all">Tất cả loại giống</option>{s.giongs.map(c => <option key={c.ma} value={c.ma}>{giongLabel(c)}</option>)}</select></label>
-          <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] px-3 py-1 text-[14px] font-semibold">Trạng thái <select value={s.filterTrangThai} onChange={e => { s.setFilterTrangThai(e.target.value); if (e.target.value === 'DaHuy') s.setShowCancelled(true); }} className="py-2 font-semibold"><option value="all">Tất cả trạng thái</option><option value="SanSang">Sẵn bán</option><option value="ChuaSanSang">Chưa sẵn bán</option><option value="HetHang">Hết hàng</option><option value="DaHuy">Đã hủy</option></select></label>
+          <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] px-3 py-1 text-[14px] font-semibold">Trạng thái <select value={s.filterTrangThai} onChange={e => { s.setFilterTrangThai(e.target.value); if (e.target.value === 'DaHuy') s.setShowCancelled(true); }} className="py-2 font-semibold"><option value="all">Tất cả trạng thái</option><option value="SanSang">Sẵn bán</option><option value="HetHang">Hết hàng</option><option value="DaHuy">Đã hủy</option></select></label>
           <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3 py-3 text-[14px] font-semibold"><input type="checkbox" checked={s.showCancelled} onChange={e => s.setShowCancelled(e.target.checked)} className="h-4 w-4 accent-[#14532D]" /> Hiện lô đã hủy</label>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
@@ -53,11 +53,11 @@ export default function KhoPage() {
           )}
           {s.lots.length > 0 && s.filteredLots.length === 0 && <p className="rounded-xl bg-white p-5 text-center">Không có lô nào khớp bộ lọc.</p>}
           {s.paginatedLots.map(l => {
-            const st = s.statusOf(l); const ss = s.ngaySanSang(l);
+            const st = s.statusOf(l);
             return (
               <div key={l.maLo} onClick={() => { s.setSelectedLot(l.maLo); s.setKhoError(''); }} className={`w-full cursor-pointer rounded-2xl border p-3 text-left ${s.selectedLot === l.maLo ? 'border-[var(--green)] bg-white ring-2 ring-[var(--green)]' : 'bg-white border-[var(--line)]'}`}>
-                <span className="flex flex-wrap items-start justify-between gap-2"><span className="flex flex-wrap items-center gap-1.5 font-bold"><CopyCode code={l.maLo} /> <span>• {lotGiongLabel(l)}</span></span><span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${st === 'SanSang' ? 'bg-[var(--green-soft)] text-[var(--green)]' : st === 'HetHang' ? 'bg-[var(--red-soft)] text-[var(--red)]' : st === 'DaHuy' ? 'bg-gray-200 text-gray-700' : 'bg-[var(--amber-soft)] text-[#7A4A00]'}`}>{st === 'SanSang' ? 'Sẵn bán' : st === 'HetHang' ? 'Hết hàng' : st === 'DaHuy' ? 'Đã hủy' : 'Chưa sẵn bán'}</span></span>
-                <span className="mt-1 block text-[13px] text-[var(--muted)]">Cấy {fmt(l.ngayCay)} • Sẵn bán {fmt(ss)} • Người cấy: {l.nguoiCay}</span>
+                <span className="flex flex-wrap items-start justify-between gap-2"><span className="flex flex-wrap items-center gap-1.5 font-bold"><CopyCode code={l.maLo} /> <span>• {lotGiongLabel(l)}</span></span><span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${st === 'SanSang' ? 'bg-[var(--green-soft)] text-[var(--green)]' : st === 'HetHang' ? 'bg-[var(--red-soft)] text-[var(--red)]' : st === 'DaHuy' ? 'bg-gray-200 text-gray-700' : ''}`}>{st === 'SanSang' ? 'Sẵn bán' : st === 'HetHang' ? 'Hết hàng' : 'Đã hủy'}</span></span>
+                <span className="mt-1 block text-[13px] text-[var(--muted)]">Cấy {fmt(l.ngayCay)}{l.ngaySanSang ? ` • Sẵn bán ${fmt(l.ngaySanSang)}` : ''} • Người cấy: {l.nguoiCay}</span>
                 {l.ghiChu && <span className="mt-1 block text-[13px] [overflow-wrap:anywhere]">{l.ghiChu}</span>}
                 {l.trangThaiLo === 'DA_HUY' && l.lyDoHuy && <span className="mt-1 block text-[13px] [overflow-wrap:anywhere]">Lý do hủy: {l.lyDoHuy}</span>}
                 <span className="mt-2 grid grid-cols-4 gap-1.5 text-center text-[13px]">
@@ -65,10 +65,6 @@ export default function KhoPage() {
                   <span className="rounded-lg bg-[var(--cream)] py-2"><span className="block text-[11px] text-[var(--muted)]">Đã bán</span><b>{s.daBan(l.maLo)}</b></span>
                   <span className="rounded-lg bg-[var(--cream)] py-2"><span className="block text-[11px] text-[var(--muted)]">Đã đặt</span><b>{s.daDat(l.maLo)}</b></span>
                   <span className="rounded-lg bg-[var(--green)] py-2 text-white"><span className="block text-[11px] opacity-90">Còn tồn</span><b>{s.tonKho(l.maLo)}</b></span>
-                </span>
-                <span className="mt-3 grid grid-cols-2 gap-2">
-                  <button type="button" onClick={e => { e.stopPropagation(); s.startEditLot(l); }} disabled={l.trangThaiLo === 'DA_HUY'} title={l.trangThaiLo === 'DA_HUY' ? 'Lô đã hủy không sửa được' : 'Sửa thông tin lô giống'} className="rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 text-[13px] font-bold disabled:cursor-not-allowed disabled:opacity-50">Sửa thông tin lô giống</button>
-                  {l.trangThaiLo !== 'DA_HUY' && <button type="button" onClick={e => { e.stopPropagation(); s.setCancelTarget(l); s.setCancelReason(l.lyDoHuy || ''); }} className="rounded-xl bg-[var(--red)] px-3 py-2.5 text-[13px] font-bold text-white">Hủy lô giống</button>}
                 </span>
               </div>
             );
@@ -106,7 +102,7 @@ export default function KhoPage() {
           )}
           {selected && (
             <>
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="flex flex-wrap items-center gap-2 text-[20px] font-bold"><CopyCode code={selected.maLo} /> <span>• {lotGiongLabel(selected)}</span></h2><p className="mt-1 text-[14px] text-[var(--muted)]">Cấy {fmt(selected.ngayCay)} • Sẵn bán {fmt(s.ngaySanSang(selected))} • Người cấy {selected.nguoiCay}</p></div><span className="rounded-full bg-[var(--green-soft)] px-3 py-1.5 text-[13px] font-bold">Còn tồn {s.tonKho(selected.maLo)} bịch</span></div>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="flex flex-wrap items-center gap-2 text-[20px] font-bold"><CopyCode code={selected.maLo} /> <span>• {lotGiongLabel(selected)}</span></h2><p className="mt-1 text-[14px] text-[var(--muted)]">Cấy {fmt(selected.ngayCay)}{selected.ngaySanSang ? ` • Sẵn bán ${fmt(selected.ngaySanSang)}` : ''} • Người cấy {selected.nguoiCay}</p></div><span className="rounded-full bg-[var(--green-soft)] px-3 py-1.5 text-[13px] font-bold">Còn tồn {s.tonKho(selected.maLo)} bịch</span></div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <button onClick={() => s.startEditLot(selected)} disabled={selected.trangThaiLo === 'DA_HUY'} title={selected.trangThaiLo === 'DA_HUY' ? 'Lô đã hủy không sửa được' : 'Sửa thông tin lô giống'} className="rounded-xl border border-[var(--line)] bg-white px-3 py-3 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-50">Sửa thông tin lô giống</button>
             {selected.trangThaiLo !== 'DA_HUY' ? <button onClick={() => { s.setCancelTarget(selected); s.setCancelReason(selected.lyDoHuy || ''); }} className="rounded-xl bg-[var(--red)] px-3 py-3 text-[14px] font-bold text-white">Hủy lô giống</button> : <span className="grid place-items-center rounded-xl bg-gray-200 px-3 py-3 text-[14px] font-bold text-gray-700">Đã hủy{selected.lyDoHuy ? ` — ${selected.lyDoHuy}` : ''}</span>}

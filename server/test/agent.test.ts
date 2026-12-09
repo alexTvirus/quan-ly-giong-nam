@@ -26,7 +26,7 @@ describe('Agent (Giai đoạn 3) — 5 kịch bản nghiệm thu của t1.md', (
     const s = await session();
     const r = await s.say('Tạo lô sò tím 30, 30 ký, cấy hôm nay');
     expect(r.kind).toBe('confirm');
-    expect(r.text).toMatch(/Tạo lô Sò tím 30, 30 bịch, cấy 07\/12\/2026, sẵn bán 22\/12\/2026/);
+    expect(r.text).toMatch(/Tạo lô Sò tím 30, 30 bịch, cấy 07\/12\/2026, người cấy/);
     expect(r.confirm.rows.map((x: any) => x.label)).toContain('Loại giống');
     expect(await s.batches()).toHaveLength(3); // chưa ghi gì
 
@@ -128,7 +128,7 @@ describe('Agent (Giai đoạn 3) — 5 kịch bản nghiệm thu của t1.md', (
     const s = await session();
     const r = await s.say('Còn bao nhiêu bịch sò tím 30?');
     expect(r.kind).toBe('text');
-    expect(r.text).toMatch(/Sò tím 30: còn 0 bịch sẵn bán, tổng tồn kho 15 bịch \(1 lô\)/);
+    expect(r.text).toMatch(/Sò tím 30: còn 15 bịch sẵn bán, tổng tồn kho 15 bịch \(1 lô\)/);
     const d = await s.say('Chi tiết lô 20261201-01');
     expect(d.text).toMatch(/tổng 30, đã bán 5, đã đặt 10, còn 15/);
     expect(d.ui).toEqual({ type: 'open_batch', code: '20261201-01' });
@@ -371,7 +371,7 @@ describe('Agent + LLM thật (mock server tương thích OpenAI)', () => {
       const s = await session({ env: { LLM_PROVIDER: 'llm', LLM_API_KEY: 'sk-test', LLM_BASE_URL: `http://127.0.0.1:${port}/v1`, LLM_MODEL: 'mock' } });
       const r = await s.say('tạo lô nấm mèo 25 ký hôm nay');
       expect(r.kind).toBe('confirm');
-      expect(r.text).toMatch(/Tạo lô Nấm mèo, 25 bịch, cấy 07\/12\/2026, sẵn bán 25\/12\/2026/);
+      expect(r.text).toMatch(/Tạo lô Nấm mèo, 25 bịch, cấy 07\/12\/2026, người cấy/);
       // router chỉ thấy 1 tool select_group; thực thi chỉ thấy đúng 2 tool của nhóm batch_create
       expect(seen[0]).toEqual({ stage: 'router', tools: ['select_group'] });
       expect(seen[1].tools.sort()).toEqual(['create_batch', 'list_strains']);

@@ -50,7 +50,7 @@ export default function StatsPage() {
         <label className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-[14px] font-semibold">Từ <input type="date" value={s.stTu} onChange={e => s.setStTu(e.target.value)} className="py-1" /></label>
         <label className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-[14px] font-semibold">Đến <input type="date" value={s.stDen} onChange={e => s.setStDen(e.target.value)} className="py-1" /></label>
         <select value={s.stGiong} onChange={e => s.setStGiong(e.target.value)} className="rounded-xl bg-white px-3 py-3 font-semibold"><option value="all">Tất cả loại giống</option>{s.giongs.map(c => <option key={c.ma} value={c.ma}>{giongLabel(c)}</option>)}</select>
-        <select value={s.stTrangThai} onChange={e => s.setStTrangThai(e.target.value)} className="rounded-xl bg-white px-3 py-3 font-semibold"><option value="all">Mọi trạng thái lô</option><option value="SanSang">Sẵn bán</option><option value="ChuaSanSang">Chưa sẵn bán</option><option value="HetHang">Hết hàng</option><option value="DaHuy">Đã hủy</option></select>
+        <select value={s.stTrangThai} onChange={e => s.setStTrangThai(e.target.value)} className="rounded-xl bg-white px-3 py-3 font-semibold"><option value="all">Mọi trạng thái lô</option><option value="SanSang">Sẵn bán</option><option value="HetHang">Hết hàng</option><option value="DaHuy">Đã hủy</option></select>
       </div>
 
       <div className="mt-2 flex flex-wrap gap-2 text-[13px]">

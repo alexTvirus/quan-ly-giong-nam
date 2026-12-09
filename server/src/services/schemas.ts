@@ -5,7 +5,7 @@ import { AppError } from './errors';
 /** Enum không phân biệt hoa thường: "reserve" = "RESERVE". */
 export const ci = <T extends [string, ...string[]]>(values: T) =>
   z.preprocess((v) => (typeof v === 'string' ? v.trim().toUpperCase() : v), z.enum(values));
-const READINESS = ['READY', 'NOT_READY', 'SOLD_OUT', 'CANCELLED'] as const;
+const READINESS = ['READY', 'SOLD_OUT', 'CANCELLED'] as const;
 
 export const isoDate = z.string().refine(isValidISO, { message: 'Ngày phải đúng dạng YYYY-MM-DD và có thật.' });
 
@@ -24,6 +24,8 @@ export const createBatchInput = z.object({
   total_kg: z.number().positive('Tổng kg phải lớn hơn 0').max(100_000),
   quantity: z.number().int().positive('Số bịch phải là số nguyên lớn hơn 0').max(1_000_000).optional(),
   production_date: isoDate,
+  /** Không bắt buộc, mặc định null: người cấy nhập tay sau (khi sửa lô). Gửi null/"" để xóa. */
+  ready_date: z.preprocess((v) => (v === '' ? null : v), isoDate.nullable()).optional(),
   planter: z.string().trim().max(80).optional(),
   note: z.string().trim().max(500).optional(),
 });
@@ -57,7 +59,7 @@ export const statsFilter = z.object({
   strain_id: z.coerce.number().int().positive().optional(),
   /** Tên giống (không phân biệt hoa thường). Dùng khi chưa biết strain_id. */
   strain: z.string().trim().max(80).optional(),
-  /** Trạng thái LÔ: READY / NOT_READY / SOLD_OUT / CANCELLED */
+  /** Trạng thái LÔ: READY (còn hàng) / SOLD_OUT / CANCELLED */
   status: ci([...READINESS]).optional(),
   /** Trạng thái BỊCH: AVAILABLE tồn chưa bị đặt | RESERVED đã đặt trước | SOLD đã bán | ALL */
   bucket: ci(['ALL', 'AVAILABLE', 'RESERVED', 'SOLD']).optional(),

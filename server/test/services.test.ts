@@ -6,16 +6,17 @@ import { makeApp, manager, worker } from './helpers';
 const err = async (p: Promise<unknown>) => { try { await p; } catch (e) { return e as AppError; } throw new Error('Đáng lẽ phải bị chặn'); };
 
 describe('BatchService', () => {
-  it('tạo lô: mã YYYYMMDD-NN, mặc định bịch = kg, sẵn bán = ngày cấy + số ngày giống', async () => {
+  it('tạo lô: mã YYYYMMDD-NN, mặc định bịch = kg, ngày sẵn bán mặc định null', async () => {
     const { svc } = await makeApp();
     const b = await svc.batches.create({ strain_id: 1, total_kg: 30, production_date: '2026-12-07' }, manager);
     expect(b.code).toBe('20261207-01');
     expect(b.quantity).toBe(30);
-    expect(b.ready_date).toBe('2026-12-22'); // Sò tím 30 = 15 ngày
+    expect(b.ready_date).toBeNull(); // người cấy nhập tay sau
+    expect(b.readiness).toBe('READY'); // tạo xong là sẵn bán ngay
     expect(b.stock).toBe(30);
     const b2 = await svc.batches.create({ strain_id: 5, total_kg: 10, production_date: '2026-12-07' }, manager);
     expect(b2.code).toBe('20261207-02');
-    expect(b2.ready_date).toBe('2026-12-25'); // Nấm mèo = 18 ngày
+    expect(b2.ready_date).toBeNull();
   });
 
   it('chặn ở backend: sai strain_id, sai quantity, sai ngày, ngày tương lai', async () => {
@@ -42,8 +43,8 @@ describe('BatchService', () => {
     const { svc } = await makeApp();
     const b = await svc.batches.get('20261201-01');
     expect([b.quantity, b.sold, b.reserved, b.stock]).toEqual([30, 5, 10, 15]);
-    expect(b.readiness).toBe('NOT_READY'); // sẵn bán 16/12, hôm nay 07/12
-    expect((await svc.batches.get('20261205-01')).readiness).toBe('NOT_READY');
+    expect(b.readiness).toBe('READY'); // còn hàng => sẵn bán, không cần ngày sẵn bán
+    expect((await svc.batches.get('20261205-01')).readiness).toBe('READY');
   });
 
   it('chia lô vượt tồn bị chặn và gợi ý lô cùng loại', async () => {

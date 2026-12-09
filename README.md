@@ -96,9 +96,12 @@ tool chạy dưới quyền đúng người đó (nhân viên không hủy đư�
 - **Chép nhanh mã lô**: ở tab Phòng quản lý giống, bấm vào mã lô (danh sách và chi tiết lô) để chép vào clipboard.
 - **Docker**: build stage ép `NODE_ENV=development` + `npm ci --include=dev` (tránh lỗi `tsc: not found` khi nền tảng đặt `NODE_ENV=production` lúc build); runtime giữ nguyên node_modules (không prune, vì server chạy bằng tsx), chạy bằng `tsx src/index.ts`. Mount volume vào `/app/server/data` để giữ SQLite.
 
-## Loại giống: tên + ký hiệu, ngày sẵn bán tự tính
+## Loại giống: tên + ký hiệu; ngày sẵn bán nhập tay (có thể trống)
 
-- Mỗi giống có **tên** (`name`) và **ký hiệu** (`code`). Nói với trợ lý bằng tên, ký hiệu hoặc một phần tên đều được ("t30", "P45", "sò trắng 60", "nấm mèo"); nếu mơ hồ trợ lý hỏi lại.
-- **Đổi ký hiệu an toàn**: lô, đặt, bán chỉ lưu `strain_id`; mọi nơi tìm giống đi qua một hàm duy nhất `StrainService.search` (khớp tên hoặc ký hiệu, không phân biệt hoa thường/dấu/khoảng trắng). Danh sách mặc định chỉ nằm ở `server/src/db/seed.ts`. Đổi bằng trang Admin hoặc `PATCH /api/strains/:id` (chỉ quản lý), không phải sửa code.
-- **Tạo lô chỉ cần ngày cấy**: ngày sẵn bán = ngày cấy + `shelf_days` của giống, server tự tính (client cũ gửi `ready_date` sẽ bị bỏ qua). Sửa lô đổi ngày cấy hoặc giống thì tính lại.
-- DB cũ (giống tên "Sò trắng 30"…) vẫn chạy; vào Admin để đổi sang tên/ký hiệu mới.
+- Mỗi giống có **tên** (`name`) và **ký hiệu** (`code`). Nói với trợ lý bằng tên, ký hiệu hoặc một phần tên đều được ("t30", "P45", "sò trắng 60", "nấm mèo"); nếu mơ hồ trợ lý hỏi lại. Danh sách chọn giống chỉ hiện "Tên (ký hiệu)".
+- **Đổi ký hiệu an toàn**: lô, đặt, bán chỉ lưu `strain_id`; mọi nơi tìm giống đi qua `StrainService.search`. Danh sách mặc định chỉ ở `server/src/db/seed.ts`. Đổi bằng trang Admin hoặc `PATCH /api/strains/:id` (chỉ quản lý).
+- **Ngày sẵn bán (`ready_date`) mặc định `null`**, không tự tính, không hỏi. Người cấy nhập tay sau bằng "Sửa thông tin lô giống" (hoặc `PATCH /api/batches/:code {ready_date}`; gửi `null`/`""` để xóa). Chỗ nào chưa có ngày thì không hiển thị; "Lô sắp sẵn bán" ở Trang chủ chỉ tính lô đã có ngày.
+- **Lô tạo xong là sẵn bán ngay** (`READY`) khi còn hàng; chỉ còn `READY` / `SOLD_OUT` / `CANCELLED` (không còn `NOT_READY`).
+- **Tạo lô có hộp xác nhận**, nút bị khóa khi đang gửi (chống bấm liên tục tạo trùng, kèm Idempotency-Key), tạo xong form được xóa trống.
+- **Phòng quản lý giống**: nút "Sửa thông tin lô giống" và "Hủy lô giống" chỉ nằm ở phần chi tiết lô (phía trên Đặt phôi), không còn trong danh sách lô.
+- DB cũ (ready_date NOT NULL) tự được dựng lại để cho phép null, dữ liệu cũ giữ nguyên; giống cũ ("Sò trắng 30"…) đổi tên/ký hiệu ở Admin.

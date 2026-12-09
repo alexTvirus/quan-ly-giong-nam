@@ -16,7 +16,7 @@ export default function CancelLotModal() {
             <p><b>Mã lô:</b> <span className="[overflow-wrap:anywhere]">{lot.maLo}</span></p>
             <p><b>Loại giống:</b> {lotGiongLabel(lot)}</p>
             <p><b>Ngày cấy:</b> {fmt(lot.ngayCay)}</p>
-            <p><b>Ngày sẵn bán:</b> {fmt(s.ngaySanSang(lot))}</p>
+            {lot.ngaySanSang && <p><b>Ngày sẵn bán:</b> {fmt(lot.ngaySanSang)}</p>}
             <p><b>Tổng bịch:</b> {lot.tongBich}</p>
             <p><b>Đã bán:</b> {s.daBan(lot.maLo)} bịch &nbsp;•&nbsp; <b>Đã đặt:</b> {s.daDat(lot.maLo)} bịch &nbsp;•&nbsp; <b>Còn tồn:</b> {s.tonKho(lot.maLo)} bịch</p>
           </div>

@@ -85,6 +85,7 @@ export async function validate(tool: ToolName, rawArgs: Record<string, any>, { s
       total_kg: [z.number().positive().max(100_000), 'Số kg phải là số lớn hơn 0.'],
       quantity: [z.number().int().positive(), 'Số bịch phải là số nguyên lớn hơn 0.'],
       production_date: [isoDate, 'Ngày cấy chưa đúng, cần dạng ngày/tháng/năm có thật.'],
+      ready_date: [isoDate, 'Ngày sẵn bán chưa đúng.'],
       planter: [z.string().max(80), 'Tên người cấy quá dài.'],
       note: [z.string().max(500), 'Ghi chú quá dài.'],
     });
@@ -109,25 +110,27 @@ export async function validate(tool: ToolName, rawArgs: Record<string, any>, { s
       set(slots, 'production_date', { status: 'invalid', message: `Ngày cấy ${fmtDate(args.production_date)} đang ở tương lai (hôm nay ${fmtDate(today)}).` });
     }
     const prod = slots.production_date.status === 'filled' ? (args.production_date as string) : null;
+    if (prod && slots.ready_date.status === 'filled' && args.ready_date < prod) set(slots, 'ready_date', { status: 'invalid', message: 'Ngày sẵn bán không được trước ngày cấy.' });
     const bad = Object.values(slots).some((s) => s.status === 'invalid' || s.status === 'ambiguous' || (s.required && s.status === 'missing'));
     if (bad || !strain || !prod) return { ok: false, slots, question: buildQuestion('create_batch', slots) };
 
     const quantity = (args.quantity as number | undefined) ?? Math.max(1, Math.round(args.total_kg));
-    const ready = addDaysISO(prod, strain.shelf_days); // tự tính, không hỏi người dùng
+    // Ngày sẵn bán không bắt buộc và không bao giờ hỏi; chỉ nhận nếu người dùng tự nói.
+    const ready = slots.ready_date.status === 'filled' ? (args.ready_date as string) : null;
     const planter = (args.planter as string | undefined) || ctx.userName;
     const rows: Row[] = [
       { label: 'Loại giống', value: strainLabel(strain) },
       { label: 'Tổng kg', value: String(args.total_kg) },
       { label: 'Tổng bịch', value: String(quantity) },
       { label: 'Ngày cấy', value: fmtDate(prod) },
-      { label: 'Sẵn sàng bán', value: `${fmtDate(ready)} (tự tính: ngày cấy + ${strain.shelf_days} ngày)` },
       { label: 'Người cấy', value: planter },
     ];
+    if (ready) rows.splice(4, 0, { label: 'Sẵn sàng bán', value: fmtDate(ready) });
     if (args.note) rows.push({ label: 'Ghi chú', value: String(args.note) });
     return {
       ok: true, slots,
-      args: { strain_id: strain.id, total_kg: args.total_kg, quantity, production_date: prod, planter, ...(args.note ? { note: args.note } : {}) },
-      confirm: { title: 'Tạo lô giống mới', rows, text: `Tạo lô ${strain.name}, ${quantity} bịch, cấy ${fmtDate(prod)}, sẵn bán ${fmtDate(ready)}, người cấy ${planter}. Đúng không?` },
+      args: { strain_id: strain.id, total_kg: args.total_kg, quantity, production_date: prod, ...(ready ? { ready_date: ready } : {}), planter, ...(args.note ? { note: args.note } : {}) },
+      confirm: { title: 'Tạo lô giống mới', rows, text: `Tạo lô ${strain.name}, ${quantity} bịch, cấy ${fmtDate(prod)}${ready ? `, sẵn bán ${fmtDate(ready)}` : ''}, người cấy ${planter}. Đúng không?` },
     };
   }
 

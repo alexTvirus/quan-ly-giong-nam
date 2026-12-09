@@ -257,7 +257,7 @@ export class AgentService {
       state.pending = null; state.tool = null; state.args = {}; state.slots = {}; state.sources = [];
       if (p.tool === 'create_batch') {
         return { kind: 'result', changed: true, result: { type: 'batch_created', batch_code: out.code },
-          text: `Đã tạo lô ${out.code} — ${out.strain_name}, ${out.quantity} bịch, sẵn bán ${fmtDate(out.ready_date)}.` };
+          text: `Đã tạo lô ${out.code} — ${out.strain_name}, ${out.quantity} bịch.${out.ready_date ? ` Sẵn bán ${fmtDate(out.ready_date)}.` : ''}` };
       }
       if (p.tool === 'split_batch') {
         const reserve = out.status === 'DAT_TRUOC';

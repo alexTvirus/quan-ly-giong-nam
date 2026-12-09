@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../config';
-import { addDaysISO } from '../domain/dates';
 import { normKey } from '../domain/text';
 import { allocations, batches, strains, users } from './schema';
 import { createDb, type Db } from './client';
@@ -30,7 +29,7 @@ export function seedBase(db: Db) {
   if (!db.select().from(strains).all().length) {
     const now = new Date().toISOString();
     db.insert(strains).values(DEFAULT_STRAINS.map((s) => ({
-      ...s, nameKey: normKey(s.name), description: `${s.shelfDays} ngày ăn giống • 1 kg = 1 bịch`, createdAt: now,
+      ...s, nameKey: normKey(s.name), description: '1 kg = 1 bịch', createdAt: now,
     }))).run();
   }
 }
@@ -44,7 +43,7 @@ export function seedDemo(db: Db) {
   const mk = (code: string, strain: string, kg: number, date: string, planter: string, note: string) => {
     const s = st[strain];
     return db.insert(batches).values({
-      code, strainId: s.id, totalKg: kg, quantity: kg, productionDate: date, readyDate: addDaysISO(date, s.shelfDays),
+      code, strainId: s.id, totalKg: kg, quantity: kg, productionDate: date, readyDate: null,
       planter, note, createdBy: 1, createdAt: now, updatedAt: now,
     }).returning().get();
   };

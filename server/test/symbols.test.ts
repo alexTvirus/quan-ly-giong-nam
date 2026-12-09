@@ -25,17 +25,20 @@ describe('Tên + ký hiệu giống', () => {
     expect(await names('không có')).toEqual([]);
   });
 
-  it('ngày sẵn bán tự tính = ngày cấy + số ngày ăn giống, không nhập tay (kể cả client cũ gửi ready_date)', async () => {
+  it('ngày sẵn bán mặc định null, nhập tay sau (khi sửa), xóa được; lô tạo xong là READY', async () => {
     const { svc } = await makeApp();
-    const b: any = await svc.batches.create({ strain_id: 1, total_kg: 5, production_date: '2026-12-07', ready_date: '2030-01-01' }, manager);
-    expect(b.ready_date).toBe('2026-12-22');
-    expect(b.strain_code).toBe('t30');
-    const u = await svc.batches.update(b.code, { production_date: '2026-12-01' }, manager);
-    expect(u.ready_date).toBe('2026-12-16'); // đổi ngày cấy => tính lại
-    const u2 = await svc.batches.update(b.code, { strain_id: 5 }, manager); // nấm mèo 18 ngày
-    expect(u2.ready_date).toBe('2026-12-19');
-    const u3 = await svc.batches.update(b.code, { note: 'x' }, manager);
-    expect(u3.ready_date).toBe('2026-12-19'); // không đổi gì liên quan => giữ nguyên
+    const b: any = await svc.batches.create({ strain_id: 1, total_kg: 5, production_date: '2026-12-07' }, manager);
+    expect([b.ready_date, b.readiness]).toEqual([null, 'READY']);
+    const u = await svc.batches.update(b.code, { ready_date: '2026-12-20' }, manager);
+    expect(u.ready_date).toBe('2026-12-20');
+    expect((await svc.batches.update(b.code, { note: 'x' }, manager)).ready_date).toBe('2026-12-20'); // sửa thứ khác: giữ nguyên
+    expect((await svc.batches.update(b.code, { production_date: '2026-12-01' }, manager)).ready_date).toBe('2026-12-20'); // không tự tính lại
+    expect((await svc.batches.update(b.code, { ready_date: '' }, manager)).ready_date).toBeNull();
+    expect((await svc.batches.update(b.code, { ready_date: null }, manager)).ready_date).toBeNull();
+    const bad = await svc.batches.update(b.code, { ready_date: '2026-11-01' }, manager).catch((e) => e);
+    expect(bad.code).toBe('BUSINESS_RULE');
+    const withDate: any = await svc.batches.create({ strain_id: 1, total_kg: 5, production_date: '2026-12-07', ready_date: '2026-12-25' }, manager);
+    expect(withDate.ready_date).toBe('2026-12-25');
   });
 
   it('Agent tạo lô bằng ký hiệu, bằng tên, hoặc cụm một phần; không hỏi ngày sẵn bán', async () => {
@@ -45,7 +48,7 @@ describe('Tên + ký hiệu giống', () => {
     expect(a.kind).toBe('confirm');
     expect(a.confirm.rows.find((r: any) => r.label === 'Loại giống').value).toBe('Sò tím 30 (t30)');
     expect(a.confirm.rows.find((r: any) => r.label === 'Tổng kg').value).toBe('30'); // "30" trong "t30" không bị nhầm thành số kg
-    expect(a.confirm.rows.some((r: any) => r.label === 'Sẵn sàng bán')).toBe(true); // chỉ hiển thị, tự tính
+    expect(a.confirm.rows.some((r: any) => r.label === 'Sẵn sàng bán')).toBe(false); // không hỏi, không hiển thị khi null
     const b = await chat('tạo lô P45 20kg cấy hôm nay');
     expect(b.kind).toBe('confirm');
     expect(b.text).toMatch(/Sò trắng 45, 20 bịch/);
@@ -83,5 +86,30 @@ describe('Tên + ký hiệu giống', () => {
     expect((await svc.strains.update(1, { code: 'T30' }, manager)).code).toBe('T30'); // tự đổi hoa/thường của chính nó thì được
     expect((await err(svc.strains.update(1, { code: 'x1' }, { ...manager, role: 'worker' }))).code).toBe('FORBIDDEN');
     expect((await err(svc.strains.update(99, { code: 'x1' }, manager))).code).toBe('NOT_FOUND');
+  });
+});
+
+describe('Nâng cấp DB cũ: ready_date NOT NULL -> cho phép null', () => {
+  it('dựng lại bảng batches, giữ dữ liệu + khóa ngoại, rồi lưu được lô không có ngày sẵn bán', async () => {
+    const { createDb } = await import('../src/db/client');
+    const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+    const Database = (await import('better-sqlite3')).default;
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'qlgn-')), 'old.db');
+    const old = new Database(f);
+    old.exec(`CREATE TABLE strains (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', shelf_days INTEGER NOT NULL DEFAULT 15, created_at TEXT NOT NULL);
+CREATE TABLE batches (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, strain_id INTEGER NOT NULL REFERENCES strains(id), total_kg REAL NOT NULL, quantity INTEGER NOT NULL, production_date TEXT NOT NULL, ready_date TEXT NOT NULL, planter TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'ACTIVE', cancel_reason TEXT NOT NULL DEFAULT '', created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE allocations (id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id INTEGER NOT NULL REFERENCES batches(id), customer TEXT NOT NULL, quantity INTEGER NOT NULL, status TEXT NOT NULL, order_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+INSERT INTO strains (code, name, created_at) VALUES ('Nấm mèo','Nấm mèo','x');
+INSERT INTO batches (code, strain_id, total_kg, quantity, production_date, ready_date, created_at, updated_at) VALUES ('20261201-01',1,5,5,'2026-12-01','2026-12-16','x','x');
+INSERT INTO allocations (batch_id, customer, quantity, status, order_date, created_at, updated_at) VALUES (1,'A',2,'DAT_TRUOC','2026-12-02','x','x');`);
+    old.close();
+    const m = createDb(f);
+    const cols = m.sqlite.prepare('PRAGMA table_info(batches)').all() as { name: string; notnull: number }[];
+    expect(cols.find((c) => c.name === 'ready_date')!.notnull).toBe(0);
+    expect((m.sqlite.prepare('SELECT ready_date FROM batches').get() as any).ready_date).toBe('2026-12-16'); // dữ liệu cũ còn nguyên
+    expect((m.sqlite.prepare('SELECT COUNT(*) c FROM allocations').get() as any).c).toBe(1);
+    expect(() => m.sqlite.prepare("INSERT INTO batches (code, strain_id, total_kg, quantity, production_date, ready_date, created_at, updated_at) VALUES ('20261202-01',1,1,1,'2026-12-02',NULL,'x','x')").run()).not.toThrow();
+    expect(m.sqlite.pragma('foreign_key_check')).toEqual([]);
+    m.sqlite.close();
   });
 });

@@ -16,7 +16,7 @@ export type StatItem = {
   pickup_date?: string;
   allocation_id?: number;
   readiness: string;
-  ready_date: string;
+  ready_date: string | null;
   /** Link tới vị trí lô trong web. */
   link: string;
 };
