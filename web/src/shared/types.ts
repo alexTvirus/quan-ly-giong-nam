@@ -11,6 +11,8 @@ export type Lot = {
   nguoiCay: string;
   ghiChu: string;
   clientId: string;
+  /** Thời điểm tạo lô (ISO) — dùng để xếp “lô mới nhất” ở Trang chủ. */
+  ngayTao: string;
   /** Do người cấy nhập tay sau; không có thì undefined (đừng hiển thị). */
   ngaySanSang?: string;
   trangThaiLo?: 'HOAT_DONG' | 'DA_HUY';
@@ -37,6 +39,8 @@ export type DashboardSettings = {
   datMode: 'all' | 'upcoming';
   datNgay: number;
   tonMode: 'all' | 'ready';
+  /** Số lô hiển thị ở khối “Lô sắp sẵn bán” (lô mới nhất theo ngày tạo). */
+  soLoTrangChu: number;
 };
 
 export type Tab = 'home' | 'lots' | 'kho' | 'stats' | 'admin';
@@ -47,7 +51,7 @@ export type LotStatus = 'SanSang' | 'HetHang' | 'DaHuy';
 
 export type ChatUi =
   | { type: 'open_stats'; from: string; to: string; strain_id?: number; bucket?: string; status?: string }
-  | { type: 'open_kho'; strain_id?: number; from?: string; to?: string; status?: string; q?: string; count: number }
+  | { type: 'open_kho'; strain_id?: number; from?: string; to?: string; status?: string; q?: string; pickup_from?: string; pickup_to?: string; count: number }
   | { type: 'open_batch'; code: string; label?: string };
 
 export type ChatMessage = {

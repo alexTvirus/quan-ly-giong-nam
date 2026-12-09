@@ -14,7 +14,7 @@ export const TOOL_TREE = {
   report: {
     label: 'Báo cáo',
     groups: {
-      stats_report: { label: 'Thống kê theo khoảng ngày, theo loại giống', tools: ['list_strains', 'get_stats'] },
+      stats_report: { label: 'Thống kê / tìm kiếm theo khoảng ngày, loại giống, và tìm đơn đặt phôi theo ngày hẹn lấy', tools: ['list_strains', 'get_stats'] },
     },
   },
 } as const satisfies Record<string, { label: string; groups: Record<string, { label: string; tools: readonly ToolName[] }> }>;

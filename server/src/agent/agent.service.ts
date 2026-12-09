@@ -25,14 +25,26 @@ export type AgentState = {
 };
 export type UiLink =
   | { type: 'open_stats'; from: string; to: string; strain_id?: number; bucket?: string; status?: string }
-  | { type: 'open_kho'; strain_id?: number; from?: string; to?: string; status?: string; q?: string; count: number }
+  | { type: 'open_kho'; strain_id?: number; from?: string; to?: string; status?: string; q?: string; pickup_from?: string; pickup_to?: string; count: number }
   | { type: 'open_batch'; code: string; label?: string };
 
 /** Dựng link từ các lần ĐỌC dữ liệu trong lượt này, để người dùng bấm xem đúng kết quả vừa tìm. Chỉ dựa vào dữ liệu thật server vừa trả. */
 export function buildLinks(reads: { name: string; args: any; out: unknown }[]): UiLink[] {
   const links: UiLink[] = [];
   const stats = reads.find((r) => r.name === 'get_stats' && r.out && !(r.out as any).error);
-  if (stats) {
+  if (stats && ((stats.out as any).pickup_from || (stats.out as any).pickup_to)) {
+    // Tìm theo ngày hẹn lấy: mở Phòng quản lý giống đã lọc sẵn theo ngày hẹn lấy + từng lô (nếu ít).
+    const o = stats.out as any;
+    if (o.total_batches > 0) {
+      links.push({
+        type: 'open_kho', count: o.total_batches,
+        ...(o.pickup_from ? { pickup_from: o.pickup_from } : {}), ...(o.pickup_to ? { pickup_to: o.pickup_to } : {}),
+        ...(o.strain_id ? { strain_id: o.strain_id } : {}),
+      });
+    }
+    const codes = [...new Set((o.items as any[]).map((x) => x.batch_code as string))];
+    if (!o.items_truncated && codes.length <= 8) for (const c of codes) links.push({ type: 'open_batch', code: c, label: c });
+  } else if (stats) {
     const o = stats.out as any;
     links.push({
       type: 'open_stats', from: o.from, to: o.to,

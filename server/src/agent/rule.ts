@@ -19,6 +19,8 @@ const NUM_WORD_RE = Object.keys(NUM_WORDS).sort((a, b) => b.length - a.length).j
 
 const norm = removeDiacritics;
 const CODE_RE = /\b(\d{8}-\d{2})\b/;
+/** Câu nhắc tới ngày hẹn lấy của đơn đặt phôi ("hẹn lấy", "ngày lấy", "lấy hàng"). */
+const PICKUP_RE = /\b(hen lay|ngay lay|lay hang|den lay)\b/;
 
 export function extractKg(text: string): number | null {
   const n = norm(text);
@@ -79,6 +81,9 @@ export function extractPeriod(raw: string, today: string): { from: string; to: s
   if (mon) return mon;
   const lastN = n.match(/(\d+)\s*ngay\s*(?:qua|gan day)/);
   if (lastN) return { from: addDaysISO(today, -(Number(lastN[1]) - 1)), to: today };
+  // "7 ngày tới" = từ hôm nay đến hôm nay + 7 (giống cách Trang chủ tính "hẹn lấy trong N ngày tới")
+  const nextN = n.match(/(\d+)\s*ngay\s*(?:toi|sap toi|tiep theo)/);
+  if (nextN) return { from: today, to: addDaysISO(today, Number(nextN[1])) };
   const one = extractDate(raw, today);
   return one ? { from: one, to: one } : null;
 }
@@ -108,6 +113,9 @@ export function matchStrainPhrase(text: string, strainNames: string[]): string |
   return best || null;
 }
 
+/** Bỏ động từ "tìm / tìm kiếm" khỏi câu trước khi dò tên giống: sau khi bỏ dấu "tìm" thành "tim" và bị nhầm với chữ "tím" trong "Sò tím 30". */
+const forStrain = (text: string) => text.replace(/\btìm(\s+kiếm)?\b/gi, ' ').replace(/^\s*tim(\s+kiem)?\s+/i, ' ');
+
 const titleCase = (s: string) => s.trim().replace(/\s+/g, ' ').split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
 export class RuleProvider implements LlmProvider {
@@ -118,6 +126,14 @@ export class RuleProvider implements LlmProvider {
     const n = norm(i.message);
     const pick = (large: GroupSel['large_group'], small: GroupSel['small_group']) => ({ large_group: large, small_group: small }) as GroupSel;
     if (/\b(thong ke|bao cao)\b/.test(n)) return pick('report', 'stats_report');
+    // Tìm đơn đặt phôi theo ngày hẹn lấy: "đơn nào hẹn lấy ngày 20/12", "tìm đặt phôi hẹn lấy trong 7 ngày tới".
+    // Phân biệt với LỆNH ĐẶT ("đặt 4 bịch lô … cho chị Lan hẹn lấy 20/12"): lệnh đặt có số bịch / mã lô / "cho <tên>".
+    if (PICKUP_RE.test(n)) {
+      const strongSearch = /\b(tim|loc|liet ke|tra cuu|danh sach|don nao|nhung don|cac don|bao nhieu don)\b/.test(n);
+      const looksWrite = extractBich(i.message) !== null || CODE_RE.test(i.message) || (/\b(dat|ban|chia)\b/.test(n) && /\bcho\b/.test(n));
+      const inWriteFlow = i.current?.small_group === 'batch_modify';
+      if (strongSearch || (!looksWrite && !inWriteFlow)) return pick('report', 'stats_report');
+    }
     // Tìm theo trạng thái bịch + ngày: "tìm bịch đã bán ngày 5/12", "tồn chưa đặt từ 01/12 đến 07/12"
     if (/\b(da ban|da dat|chua dat|chua bi dat|dat truoc)\b/.test(n) && /(\d{1,2}\/\d{1,2}|hom nay|hom qua|thang (nay|truoc|\d)|\d+ ngay qua)/.test(n)) return pick('report', 'stats_report');
     if (/\bhuy\b.*\blo\b/.test(n)) return pick('batch', 'batch_modify');
@@ -190,7 +206,7 @@ export class RuleProvider implements LlmProvider {
         return { kind: 'text', text: `Lô ${b.code} • ${b.strain_name}: tổng ${b.quantity}, đã bán ${b.sold}, đã đặt ${b.reserved}, còn ${b.stock} bịch. Sẵn bán ${fmtDate(b.ready_date)}.${lines.length ? ' Chia: ' + lines.join('; ') + '.' : ''}` };
       }
       const strains = (await i.runRead('list_strains', {})) as { id: number; name: string; code: string }[];
-      const phrase = symbolPhrase(raw, strains) ?? matchStrainPhrase(raw, strains.flatMap((s) => [s.name, s.code]));
+      const phrase = symbolPhrase(forStrain(raw), strains) ?? matchStrainPhrase(forStrain(raw), strains.flatMap((s) => [s.name, s.code]));
       const matched = phrase ? strains.filter((s) => norm(`${s.name} ${s.code}`).includes(phrase)) : strains;
       if (phrase && matched.length > 1) return { kind: 'text', text: `“${phrase}” khớp ${matched.length} giống: ${matched.map((s, k) => `${k + 1}) ${s.name}`).join(', ')}. Bạn muốn hỏi giống nào?` };
       // Tìm lô theo giống và/hoặc ngày cấy: liệt kê từng lô (kèm link ở giao diện).
@@ -220,12 +236,32 @@ export class RuleProvider implements LlmProvider {
 
     if (small_group === 'stats_report') {
       const strains = (await i.runRead('list_strains', {})) as { id: number; name: string; code: string }[];
+      const phrase = symbolPhrase(forStrain(raw), strains) ?? matchStrainPhrase(forStrain(raw), strains.flatMap((s) => [s.name, s.code]));
+
+      // ---- Tìm đơn đặt phôi theo NGÀY HẸN LẤY ----
+      if (PICKUP_RE.test(n)) {
+        const period = extractPeriod(raw, today);
+        // Không nói khoảng nào => từ hôm nay trở đi (các đơn sắp đến hạn lấy).
+        const args: Record<string, any> = period ? { pickup_from: period.from, pickup_to: period.to } : { pickup_from: today };
+        if (phrase) args.strain = phrase;
+        const st = (await i.runRead('get_stats', args)) as any;
+        if (st.error) return { kind: 'text', text: st.error };
+        const when = period
+          ? (period.from === period.to ? `ngày ${fmtDate(period.from)}` : `từ ${fmtDate(period.from)} đến ${fmtDate(period.to)}`)
+          : `từ hôm nay (${fmtDate(today)}) trở đi`;
+        const strainName = st.strain_id ? strains.find((s) => s.id === st.strain_id)?.name : '';
+        const items = st.items as any[];
+        if (!st.items_total) return { kind: 'text', text: `Không có đơn đặt phôi${strainName ? ` ${strainName}` : ''} nào hẹn lấy ${when}.` };
+        const rows = items.slice(0, 10).map((x) => `• ${fmtDate(x.pickup_date)} • ${x.customer}: ${x.quantity} bịch — lô ${x.batch_code} ${x.strain_name} ${x.link}`);
+        const more = st.items_total > rows.length ? `\n(+${st.items_total - rows.length} đơn nữa, mở Phòng quản lý giống để xem đủ)` : '';
+        return { kind: 'text', text: `Có ${st.items_total} đơn đặt phôi${strainName ? ` ${strainName}` : ''} hẹn lấy ${when}, tổng ${st.reserved} bịch:\n${rows.join('\n')}${more}` };
+      }
+
       let from = `${today.slice(0, 7)}-01`;
       let to = lastDay(today);
       const period = extractPeriod(raw, today);
       if (period) ({ from, to } = period);
       const args: Record<string, any> = { from, to };
-      const phrase = symbolPhrase(raw, strains) ?? matchStrainPhrase(raw, strains.flatMap((s) => [s.name, s.code]));
       if (phrase) args.strain = phrase;
       // trạng thái bịch: đã bán / đã đặt trước / tồn kho chưa đặt
       if (/\b(da ban|ban duoc)\b/.test(n)) args.bucket = 'SOLD';
@@ -236,7 +272,7 @@ export class RuleProvider implements LlmProvider {
       const label = { AVAILABLE: 'tồn chưa đặt', RESERVED: 'đã đặt', SOLD: 'đã bán' } as const;
       const strainName = st.strain_id ? strains.find((s) => s.id === st.strain_id)?.name : '';
       const head = `Thống kê ${fmtDate(from)}${from === to ? '' : ` – ${fmtDate(to)}`}${strainName ? ` (${strainName})` : ''}${args.bucket ? ` • ${label[args.bucket as keyof typeof label]}` : ''}: ${st.total_batches} lô, ${st.total_planted} bịch cấy, đã bán ${st.sold}, đã đặt ${st.reserved}, tồn kho ${st.stock}.`;
-      const rows = (st.items as any[]).slice(0, 8).map((x) => `• ${x.batch_code} ${x.strain_name}: ${label[x.bucket as keyof typeof label]} ${x.quantity} bịch${x.customer ? ` (${x.customer})` : ''} ${x.link}`);
+      const rows = (st.items as any[]).slice(0, 8).map((x) => `• ${x.batch_code} ${x.strain_name}: ${label[x.bucket as keyof typeof label]} ${x.quantity} bịch${x.customer ? ` (${x.customer})` : ''}${x.pickup_date ? `, hẹn lấy ${fmtDate(x.pickup_date)}` : ''} ${x.link}`);
       const more = st.items_total > rows.length ? `\n(+${st.items_total - rows.length} dòng nữa, mở trang Thống kê để xem đủ)` : '';
       return { kind: 'text', text: head + (rows.length ? '\n' + rows.join('\n') + more : '') };
     }

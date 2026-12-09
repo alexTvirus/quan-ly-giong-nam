@@ -19,6 +19,8 @@ export type MushroomStore = {
   filterDenNgayCay: string; setFilterDenNgayCay: (v: string) => void;
   filterTuNgayDat: string; setFilterTuNgayDat: (v: string) => void;
   filterDenNgayDat: string; setFilterDenNgayDat: (v: string) => void;
+  filterTuNgayHen: string; setFilterTuNgayHen: (v: string) => void;
+  filterDenNgayHen: string; setFilterDenNgayHen: (v: string) => void;
   searchLot: string; setSearchLot: (v: string) => void;
   khoPage: number; setKhoPage: (v: number) => void;
   toast: string; setToast: (v: string) => void;
@@ -29,7 +31,7 @@ export type MushroomStore = {
   listening: boolean;
   chat: ChatMessage[]; chatBusy: boolean; sendChat: (text?: string) => Promise<void>; answerConfirm: (yes: boolean) => Promise<void>; resetChat: () => void;
   openStats: (from: string, to: string, strainId?: number, bucket?: string, status?: string) => void;
-  openKho: (f: { strain_id?: number; from?: string; to?: string; status?: string; q?: string }) => void;
+  openKho: (f: { strain_id?: number; from?: string; to?: string; status?: string; q?: string; pickup_from?: string; pickup_to?: string }) => void;
   settings: DashboardSettings; draftSettings: DashboardSettings; setDraftSettings: (v: DashboardSettings) => void;
   adminSaving: boolean; adminMsg: string;
   fGiong: string; setFGiong: (v: string) => void; fKg: number; setFKg: (v: number) => void;
@@ -95,9 +97,11 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   const [filterDenNgayCay, setFilterDenNgayCay] = useState<string>('');
   const [filterTuNgayDat, setFilterTuNgayDat] = useState<string>('');
   const [filterDenNgayDat, setFilterDenNgayDat] = useState<string>('');
+  const [filterTuNgayHen, setFilterTuNgayHen] = useState<string>('');
+  const [filterDenNgayHen, setFilterDenNgayHen] = useState<string>('');
   const [searchLot, setSearchLot] = useState('');
   const [khoPage, setKhoPage] = useState(1);
-  useEffect(() => { setKhoPage(1); }, [filterGiong, filterTrangThai, filterTuNgayCay, filterDenNgayCay, filterTuNgayDat, filterDenNgayDat, searchLot]);
+  useEffect(() => { setKhoPage(1); }, [filterGiong, filterTrangThai, filterTuNgayCay, filterDenNgayCay, filterTuNgayDat, filterDenNgayDat, filterTuNgayHen, filterDenNgayHen, searchLot]);
   const [toast, setToast] = useState<string>('');
   const [createdLotInfo, setCreatedLotInfo] = useState<Lot | null>(null);
   const [saving, setSaving] = useState(false);
@@ -205,17 +209,19 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 3200); return () => clearTimeout(t); } }, [toast]);
 
   function clearKhoFilters() {
-    setFilterGiong('all'); setFilterTrangThai('all'); setFilterTuNgayCay(''); setFilterDenNgayCay(''); setFilterTuNgayDat(''); setFilterDenNgayDat(''); setSearchLot(''); setShowCancelled(true); setKhoPage(1); setKhoError('');
+    setFilterGiong('all'); setFilterTrangThai('all'); setFilterTuNgayCay(''); setFilterDenNgayCay(''); setFilterTuNgayDat(''); setFilterDenNgayDat(''); setFilterTuNgayHen(''); setFilterDenNgayHen(''); setSearchLot(''); setShowCancelled(true); setKhoPage(1); setKhoError('');
   }
   function goToKhoAll() { clearKhoFilters(); setSelectedLot(null); setTab('kho'); }
   function goToKhoWithStatus(status: string) { clearKhoFilters(); setFilterTrangThai(status); setSelectedLot(null); setTab('kho'); }
   /** Mở tab Phòng quản lý giống với đúng bộ lọc của kết quả trợ lý vừa tìm (giống, khoảng ngày cấy, trạng thái, từ khóa). */
-  function openKho(f: { strain_id?: number; from?: string; to?: string; status?: string; q?: string }) {
+  function openKho(f: { strain_id?: number; from?: string; to?: string; status?: string; q?: string; pickup_from?: string; pickup_to?: string }) {
     clearKhoFilters();
     const g = f.strain_id ? giongs.find(x => x.id === f.strain_id) : undefined;
     if (g) setFilterGiong(g.ma);
     if (f.from) setFilterTuNgayCay(f.from);
     if (f.to) setFilterDenNgayCay(f.to);
+    if (f.pickup_from) setFilterTuNgayHen(f.pickup_from);
+    if (f.pickup_to) setFilterDenNgayHen(f.pickup_to);
     const st = ({ READY: 'SanSang', SOLD_OUT: 'HetHang', CANCELLED: 'DaHuy' } as Record<string, string>)[f.status ?? ''];
     if (st) setFilterTrangThai(st);
     if (f.q) setSearchLot(f.q);
@@ -256,13 +262,18 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
       const has = allocs.some(a => a.maLo === l.maLo && (!filterTuNgayDat || (a.ngayDat && a.ngayDat >= filterTuNgayDat)) && (!filterDenNgayDat || (a.ngayDat && a.ngayDat <= filterDenNgayDat)));
       if (!has) return false;
     }
+    if (filterTuNgayHen || filterDenNgayHen) {
+      // Ngày hẹn lấy chỉ có nghĩa với đơn đặt trước còn chờ lấy.
+      const has = allocs.some(a => a.maLo === l.maLo && a.trangThai === 'DAT_TRUOC' && !!a.ngayHenLay && (!filterTuNgayHen || a.ngayHenLay >= filterTuNgayHen) && (!filterDenNgayHen || a.ngayHenLay <= filterDenNgayHen));
+      if (!has) return false;
+    }
     if (searchLot) {
       const q = removeDiacritics(searchLot.trim());
       const inAlloc = allocs.some(a => a.maLo === l.maLo && removeDiacritics(a.ten).includes(q));
       if (!removeDiacritics(l.maLo).includes(q) && !removeDiacritics(`${l.tenGiong} ${l.maGiong}`).includes(q) && !inAlloc) return false;
     }
     return true;
-  }).sort((a, b) => b.ngayCay.localeCompare(a.ngayCay)), [lots, filterGiong, filterTrangThai, filterTuNgayCay, filterDenNgayCay, filterTuNgayDat, filterDenNgayDat, searchLot, allocs, showCancelled]);
+  }).sort((a, b) => b.ngayCay.localeCompare(a.ngayCay)), [lots, filterGiong, filterTrangThai, filterTuNgayCay, filterDenNgayCay, filterTuNgayDat, filterDenNgayDat, filterTuNgayHen, filterDenNgayHen, searchLot, allocs, showCancelled]);
   const khoTotalPages = Math.max(1, Math.ceil(filteredLots.length / 10));
   const khoSafePage = Math.min(khoPage, khoTotalPages);
   const paginatedLots = filteredLots.slice((khoSafePage - 1) * 10, khoSafePage * 10);
@@ -271,6 +282,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     ...(filterTrangThai !== 'all' ? [{ label: `Trạng thái: ${filterTrangThai === 'SanSang' ? 'Sẵn bán' : filterTrangThai === 'DaHuy' ? 'Đã hủy' : 'Hết hàng'}`, clear: () => setFilterTrangThai('all') }] : []),
     ...(filterTuNgayCay || filterDenNgayCay ? [{ label: `Ngày cấy: ${filterTuNgayCay ? fmt(filterTuNgayCay) : '…'} – ${filterDenNgayCay ? fmt(filterDenNgayCay) : '…'}`, clear: () => { setFilterTuNgayCay(''); setFilterDenNgayCay(''); } }] : []),
     ...(filterTuNgayDat || filterDenNgayDat ? [{ label: `Ngày đặt phôi: ${filterTuNgayDat ? fmt(filterTuNgayDat) : '…'} – ${filterDenNgayDat ? fmt(filterDenNgayDat) : '…'}`, clear: () => { setFilterTuNgayDat(''); setFilterDenNgayDat(''); } }] : []),
+    ...(filterTuNgayHen || filterDenNgayHen ? [{ label: `Ngày hẹn lấy: ${filterTuNgayHen ? fmt(filterTuNgayHen) : '…'} – ${filterDenNgayHen ? fmt(filterDenNgayHen) : '…'}`, clear: () => { setFilterTuNgayHen(''); setFilterDenNgayHen(''); } }] : []),
     ...(searchLot ? [{ label: `Tìm: ${searchLot}`, clear: () => setSearchLot('') }] : []),
   ];
 
@@ -321,6 +333,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
       datMode: draftSettings.datMode,
       datNgay: clampNum(draftSettings.datNgay, 1, 30),
       tonMode: draftSettings.tonMode,
+      soLoTrangChu: clampNum(Math.round(Number(draftSettings.soLoTrangChu) || 10), 1, 50),
     };
     if (normalized.banMode !== 'custom') normalized.banMonths = normalized.banMode === '2' ? 2 : normalized.banMode === '3' ? 3 : 1;
     setDraftSettings(normalized);
@@ -538,8 +551,13 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     setListening(true);
   }
 
-  // Chỉ lô đã được nhập ngày sẵn bán (tay) và ngày đó chưa qua; lô không có ngày thì không xuất hiện ở đây.
-  const previewLots = lots.filter(l => l.trangThaiLo !== 'DA_HUY' && !!l.ngaySanSang && l.ngaySanSang >= today && tonKho(l.maLo) > 0).sort((a, b) => (a.ngaySanSang as string).localeCompare(b.ngaySanSang as string)).slice(0, 3);
+  // Khối “Lô sắp sẵn bán” ở Trang chủ: chỉ lô đã được nhập ngày sẵn bán (tay), ngày đó chưa qua, còn tồn, chưa hủy.
+  // Hiển thị N lô MỚI NHẤT theo ngày tạo lô (N cấu hình ở Admin, mặc định 10); cùng thời điểm tạo thì mã lô lớn hơn xếp trước.
+  const soLoTrangChu = Math.max(1, settings.soLoTrangChu ?? 10);
+  const previewLots = lots
+    .filter(l => l.trangThaiLo !== 'DA_HUY' && !!l.ngaySanSang && l.ngaySanSang >= today && tonKho(l.maLo) > 0)
+    .sort((a, b) => (b.ngayTao || '').localeCompare(a.ngayTao || '') || b.maLo.localeCompare(a.maLo))
+    .slice(0, soLoTrangChu);
 
   const { Home, Boxes, Store, BarChart3, Settings } = requireIcons();
   const navItems = [
@@ -555,6 +573,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     filterGiong, setFilterGiong, filterTrangThai, setFilterTrangThai,
     filterTuNgayCay, setFilterTuNgayCay, filterDenNgayCay, setFilterDenNgayCay,
     filterTuNgayDat, setFilterTuNgayDat, filterDenNgayDat, setFilterDenNgayDat,
+    filterTuNgayHen, setFilterTuNgayHen, filterDenNgayHen, setFilterDenNgayHen,
     searchLot, setSearchLot, khoPage, setKhoPage, toast, setToast,
     createdLotInfo, setCreatedLotInfo, saving, saveNote, setSaveNote,
     assistantOpen, setAssistantOpen, assistantInput, setAssistantInput,

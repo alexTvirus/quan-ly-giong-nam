@@ -84,6 +84,14 @@ export class BatchService {
     if (f.from) list = list.filter((b) => b.production_date >= f.from!);
     if (f.to) list = list.filter((b) => b.production_date <= f.to!);
     if (f.include_cancelled === false) list = list.filter((b) => b.status !== 'CANCELLED' || f.status === 'CANCELLED');
+    if (f.pickup_from || f.pickup_to) {
+      const hasPickup = new Set(
+        this.db.select().from(allocations).all()
+          .filter((a) => a.status === 'DAT_TRUOC' && !!a.pickupDate && (!f.pickup_from || a.pickupDate >= f.pickup_from) && (!f.pickup_to || a.pickupDate <= f.pickup_to))
+          .map((a) => a.batchId),
+      );
+      list = list.filter((b) => hasPickup.has(b.id));
+    }
     if (f.q) {
       const q = removeDiacritics(f.q);
       const custMatch = new Set(

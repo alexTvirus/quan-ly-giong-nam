@@ -23,7 +23,7 @@ export type StatItemDto = {
   date: string; date_label: string; customer?: string; pickup_date?: string; readiness: string; ready_date: string | null; link: string;
 };
 export type StatsDto = {
-  from: string; to: string; total_batches: number; total_planted: number; sold: number; reserved: number; stock: number;
+  from: string | null; to: string | null; pickup_from?: string | null; pickup_to?: string | null; total_batches: number; total_planted: number; sold: number; reserved: number; stock: number;
   by_strain: { strain_id: number; strain_name: string; planted: number; sold: number; reserved: number; stock: number }[];
   items: StatItemDto[]; items_total: number; items_truncated: boolean;
 };

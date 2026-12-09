@@ -32,7 +32,7 @@ paths:
   /api/allocations: { get: { summary: Tất cả dòng chia lô } }
   /api/allocations/{id}/sell: { post: { summary: Bán từ đặt trước, parameters: [{ name: id, in: path, required: true, schema: { type: integer } }] } }
   /api/allocations/{id}/cancel: { post: { summary: Hủy đặt (tồn hồi lại), parameters: [{ name: id, in: path, required: true, schema: { type: integer } }] } }
-  /api/stats: { get: { summary: Thống kê theo khoảng ngày, parameters: [{ name: from, in: query, required: true, schema: { type: string, format: date } }, { name: to, in: query, required: true, schema: { type: string, format: date } }, { name: strain_id, in: query, schema: { type: integer } }, { name: status, in: query, schema: { type: string } }] } }
+  /api/stats: { get: { summary: Thống kê theo khoảng ngày, parameters: [{ name: from, in: query, schema: { type: string, format: date }, description: Bắt buộc trừ khi dùng pickup_from/pickup_to }, { name: to, in: query, schema: { type: string, format: date } }, { name: pickup_from, in: query, schema: { type: string, format: date }, description: Lọc đơn đặt phôi theo ngày hẹn lấy (chỉ đơn đặt trước) }, { name: pickup_to, in: query, schema: { type: string, format: date } }, { name: strain_id, in: query, schema: { type: integer } }, { name: status, in: query, schema: { type: string } }, { name: bucket, in: query, schema: { type: string, enum: [ALL, AVAILABLE, RESERVED, SOLD] } }] } }
   /api/settings: { get: { summary: Cài đặt Trang chủ }, put: { summary: Lưu cài đặt (chỉ manager) } }
   /api/audit-logs: { get: { summary: Nhật ký thao tác - ai, kênh manual/chat/mcp, lệnh gốc (chỉ manager) } }
   /api/me: { get: { summary: Người dùng hiện tại } }

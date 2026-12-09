@@ -18,7 +18,7 @@ export default function HomePage() {
       </div>
 
       <div className="mt-5 rounded-2xl bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[18px] font-bold">Lô sắp sẵn bán</h2><button onClick={s.goToKhoAll} className="flex items-center gap-1 text-[14px] font-bold text-[var(--green)]">Xem tất cả lô <ChevronRight size={16} /></button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-[18px] font-bold">Lô sắp sẵn bán</h2><p className="text-[12px] text-[var(--muted)]">{s.settings.soLoTrangChu ?? 10} lô mới nhất theo ngày tạo</p></div><button onClick={s.goToKhoAll} className="flex items-center gap-1 text-[14px] font-bold text-[var(--green)]">Xem tất cả lô <ChevronRight size={16} /></button></div>
         <div className="mt-3 space-y-2">
           {s.previewLots.length === 0 && <p className="rounded-xl bg-[var(--cream)] p-4 text-[14px]">Chưa có lô nào được nhập ngày sẵn bán sắp tới.</p>}
           {s.previewLots.map(l => (

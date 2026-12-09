@@ -12,6 +12,17 @@ export default function AdminPage() {
       <div className="mt-4 space-y-4">
         <StrainAdmin />
         <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <h2 className="font-bold">Danh sách “Lô sắp sẵn bán”</h2>
+          <label className="mt-3 block text-[14px] font-semibold">Số lô hiển thị
+            <input type="number" min={1} max={50} value={draft.soLoTrangChu} onChange={e => s.setDraftSettings({ ...draft, soLoTrangChu: clampNum(Number(e.target.value), 1, 50) })} className="mt-1.5 w-full max-w-[220px] rounded-xl border border-[var(--line)] px-3 py-3" />
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[5, 10, 20].map(n => <button key={n} type="button" onClick={() => s.setDraftSettings({ ...draft, soLoTrangChu: n })} className={`rounded-full border px-3 py-1.5 text-[13px] font-bold ${draft.soLoTrangChu === n ? 'border-[var(--green)] bg-[var(--green-soft)]' : 'border-[var(--line)] bg-white'}`}>{n} lô</button>)}
+          </div>
+          <p className="mt-2 text-[13px] text-[var(--muted)]">Từ 1 đến 50 lô. Trang chủ hiển thị {draft.soLoTrangChu} lô mới nhất theo ngày tạo lô (chỉ lô còn tồn, đã có ngày sẵn bán chưa qua).</p>
+        </div>
+
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
           <h2 className="font-bold">Thẻ “Sắp sẵn bán”</h2>
           <label className="mt-3 block text-[14px] font-semibold">Số ngày tới
             <input type="number" min={1} max={30} value={draft.sapNgay} onChange={e => s.setDraftSettings({ ...draft, sapNgay: clampNum(Number(e.target.value), 1, 30) })} className="mt-1.5 w-full max-w-[220px] rounded-xl border border-[var(--line)] px-3 py-3" />

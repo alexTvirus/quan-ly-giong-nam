@@ -93,7 +93,7 @@ export default function StatsPage() {
                     <td className="pr-3">{it.strain_name}</td>
                     <td className="pr-3 text-right font-semibold">{it.quantity}</td>
                     <td className="pr-3">{it.customer ?? '–'}</td>
-                    <td className="pr-3 whitespace-nowrap">{fmt(it.date)} <span className="text-[12px] text-[var(--muted)]">({it.date_label})</span></td>
+                    <td className="pr-3 whitespace-nowrap">{fmt(it.date)} <span className="text-[12px] text-[var(--muted)]">({it.date_label})</span>{it.pickup_date && <span className="block text-[12px] text-[var(--muted)]">Hẹn lấy {fmt(it.pickup_date)}</span>}</td>
                     <td><button type="button" title="Sao chép link" onClick={() => copy(it.batch_code, it.link)} className="rounded-lg p-1.5 text-[var(--muted)] hover:bg-black/5"><Link2 size={16} />{copied === it.batch_code && <span className="ml-1 text-[12px]">Đã chép</span>}</button></td>
                   </tr>
                 ))}

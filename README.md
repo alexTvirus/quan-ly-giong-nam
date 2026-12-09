@@ -110,3 +110,12 @@ tool chạy dưới quyền đúng người đó (nhân viên không hủy đư�
 
 - Hỏi kiểu "Tìm các lô sò trắng p45, có ngày cấy trong tháng 11/2026" (hoặc "tháng này", "tháng trước", "từ 01/11 đến 15/11", "7 ngày qua"): trợ lý liệt kê lô và đính kèm link bấm được.
 - `POST /agent/chat` trả thêm `links: [...]` (và `ui` = link đầu, tương thích cũ): `open_kho` (mở Phòng quản lý giống đã lọc sẵn theo giống, khoảng ngày cấy, trạng thái, từ khóa), `open_stats` (mở Thống kê với bộ lọc tương ứng), `open_batch` (mở chi tiết từng lô, tối đa 8 lô). Link chỉ dựng từ dữ liệu server vừa đọc, dùng chung cho chế độ LLM và chế độ rule. Mã lô trong câu trả lời cũng bấm được.
+
+## Lọc theo ngày hẹn lấy; số lô hiển thị ở Trang chủ
+
+- **Lọc theo ngày hẹn lấy** (ngày hẹn lấy của đơn *đặt phôi*): chỉ tính đơn **đặt trước còn chờ lấy** (`DAT_TRUOC`); đơn đã bán/đã hủy không tính.
+  - Web, tab *Phòng quản lý giống*: khung "Lọc theo ngày hẹn lấy" (từ / đến) — hiện các lô có ít nhất 1 đơn hẹn lấy trong khoảng; có chip "Ngày hẹn lấy: …" để bỏ lọc.
+  - REST / MCP / Agent: `GET /api/batches?pickup_from=&pickup_to=` (lọc lô) và `GET /api/stats?pickup_from=&pickup_to=` (tool `get_stats`, danh sách đơn kèm khách, số bịch, `pickup_date`, xếp theo ngày hẹn lấy). Khi có `pickup_*` thì `from`/`to` không bắt buộc, `bucket` chỉ nhận `RESERVED`/`ALL`.
+  - Trợ lý: "Đơn nào hẹn lấy ngày 20/12?", "Tìm đơn đặt phôi hẹn lấy từ 18/12 đến 22/12", "đơn hẹn lấy của sò tím 30 trong 7 ngày tới" (N ngày tới = hôm nay → hôm nay + N; không nói khoảng nào = từ hôm nay trở đi). Trả danh sách + link mở Phòng quản lý giống đã lọc sẵn theo ngày hẹn lấy. Câu *lệnh đặt* có "hẹn lấy" (vd "Đặt 2 bịch lô … cho chị Hoa hẹn lấy 25/12") vẫn là lệnh ghi có xác nhận.
+  - Sửa kèm: dò tên giống bỏ chữ "tìm" (trước đây "Tìm …" bị nhầm với "Sò **tím** 30" vì bỏ dấu).
+- **Trang chủ — "Lô sắp sẵn bán"**: hiển thị N lô **mới nhất theo ngày tạo lô** (`created_at`, trước đây: 3 lô gần ngày sẵn bán nhất). Vẫn chỉ gồm lô chưa hủy, còn tồn, có ngày sẵn bán chưa qua. N cấu hình ở **Admin → "Danh sách Lô sắp sẵn bán → Số lô hiển thị"** (1–50, mặc định 10), lưu trong cài đặt `soLoTrangChu` (`GET/PUT /api/settings`). Cài đặt cũ chưa có trường này tự dùng 10.

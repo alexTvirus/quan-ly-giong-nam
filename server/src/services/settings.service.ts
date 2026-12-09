@@ -6,7 +6,7 @@ import type { Ctx } from './context';
 import type { AuditService } from './audit.service';
 import { parseOrThrow, settingsInput, type SettingsInput } from './schemas';
 
-export const DEFAULT_SETTINGS: SettingsInput = { sapNgay: 3, banMode: '1', banMonths: 1, datMode: 'all', datNgay: 7, tonMode: 'all' };
+export const DEFAULT_SETTINGS: SettingsInput = { sapNgay: 3, banMode: '1', banMonths: 1, datMode: 'all', datNgay: 7, tonMode: 'all', soLoTrangChu: 10 };
 const KEY = 'home_dashboard';
 
 export class SettingsService {

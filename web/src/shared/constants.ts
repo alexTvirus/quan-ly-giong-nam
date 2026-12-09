@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   datMode: 'all',
   datNgay: 7,
   tonMode: 'all',
+  soLoTrangChu: 10,
 };
 
 export const DEFAULT_SO_NGAY = 15;

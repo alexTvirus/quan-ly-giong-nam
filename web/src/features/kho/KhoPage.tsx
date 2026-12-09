@@ -18,7 +18,7 @@ export default function KhoPage() {
           <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] px-3 py-1 text-[14px] font-semibold">Trạng thái <select value={s.filterTrangThai} onChange={e => { s.setFilterTrangThai(e.target.value); if (e.target.value === 'DaHuy') s.setShowCancelled(true); }} className="py-2 font-semibold"><option value="all">Tất cả trạng thái</option><option value="SanSang">Sẵn bán</option><option value="HetHang">Hết hàng</option><option value="DaHuy">Đã hủy</option></select></label>
           <label className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3 py-3 text-[14px] font-semibold"><input type="checkbox" checked={s.showCancelled} onChange={e => s.setShowCancelled(e.target.checked)} className="h-4 w-4 accent-[#14532D]" /> Hiện lô đã hủy</label>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-3">
           <fieldset className="rounded-xl border border-[var(--line)] p-3">
             <legend className="px-1 text-[13px] font-bold">Lọc theo ngày cấy</legend>
             <div className="grid grid-cols-2 gap-2">
@@ -32,6 +32,14 @@ export default function KhoPage() {
               <label className="block text-[13px] font-semibold">Từ ngày đặt phôi<input type="date" value={s.filterTuNgayDat} onChange={e => s.setFilterTuNgayDat(e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-2 py-2.5" /></label>
               <label className="block text-[13px] font-semibold">Đến ngày đặt phôi<input type="date" value={s.filterDenNgayDat} onChange={e => s.setFilterDenNgayDat(e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-2 py-2.5" /></label>
             </div>
+          </fieldset>
+          <fieldset className="rounded-xl border border-[var(--line)] p-3">
+            <legend className="px-1 text-[13px] font-bold">Lọc theo ngày hẹn lấy</legend>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-[13px] font-semibold">Từ ngày hẹn lấy<input type="date" value={s.filterTuNgayHen} onChange={e => s.setFilterTuNgayHen(e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-2 py-2.5" /></label>
+              <label className="block text-[13px] font-semibold">Đến ngày hẹn lấy<input type="date" value={s.filterDenNgayHen} onChange={e => s.setFilterDenNgayHen(e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--line)] px-2 py-2.5" /></label>
+            </div>
+            <p className="mt-1.5 text-[12px] text-[var(--muted)]">Chỉ tính đơn đặt trước còn chờ lấy.</p>
           </fieldset>
         </div>
         {s.activeKhoFilters.length > 0 && (

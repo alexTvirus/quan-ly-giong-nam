@@ -50,12 +50,19 @@ export const batchFilter = z.object({
   from: isoDate.optional(),
   to: isoDate.optional(),
   q: z.string().trim().max(80).optional(),
+  /** Lọc theo NGÀY HẸN LẤY của các đơn đặt phôi còn chờ lấy (DAT_TRUOC): lô nào có ít nhất 1 đơn hẹn lấy trong khoảng. */
+  pickup_from: isoDate.optional(),
+  pickup_to: isoDate.optional(),
   include_cancelled: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]).optional(),
-});
+}).refine((v) => !v.pickup_from || !v.pickup_to || v.pickup_from <= v.pickup_to, { message: 'Ngày hẹn lấy: từ ngày không được sau đến ngày.' });
 
 export const statsFilter = z.object({
-  from: isoDate,
-  to: isoDate,
+  /** Khoảng ngày cấy / đặt / bán. Có thể bỏ trống khi đã lọc theo ngày hẹn lấy (pickup_from/pickup_to). */
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  /** Lọc theo NGÀY HẸN LẤY của đơn đặt phôi (chỉ đơn DAT_TRUOC). Khi dùng, kết quả chỉ gồm các đơn đặt trước. */
+  pickup_from: isoDate.optional(),
+  pickup_to: isoDate.optional(),
   strain_id: z.coerce.number().int().positive().optional(),
   /** Tên giống (không phân biệt hoa thường). Dùng khi chưa biết strain_id. */
   strain: z.string().trim().max(80).optional(),
@@ -64,7 +71,11 @@ export const statsFilter = z.object({
   /** Trạng thái BỊCH: AVAILABLE tồn chưa bị đặt | RESERVED đã đặt trước | SOLD đã bán | ALL */
   bucket: ci(['ALL', 'AVAILABLE', 'RESERVED', 'SOLD']).optional(),
   limit: z.coerce.number().int().min(1).max(1000).optional(),
-}).refine((v) => v.from <= v.to, { message: 'Ngày bắt đầu không được sau ngày kết thúc.' });
+})
+  .refine((v) => !!(v.from && v.to) || !!(v.pickup_from || v.pickup_to), { message: 'Cần from và to (hoặc lọc theo ngày hẹn lấy pickup_from/pickup_to).' })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'Ngày bắt đầu không được sau ngày kết thúc.' })
+  .refine((v) => !v.pickup_from || !v.pickup_to || v.pickup_from <= v.pickup_to, { message: 'Ngày hẹn lấy: từ ngày không được sau đến ngày.' })
+  .refine((v) => !(v.pickup_from || v.pickup_to) || !v.bucket || v.bucket === 'ALL' || v.bucket === 'RESERVED', { message: 'Lọc theo ngày hẹn lấy chỉ áp dụng cho đơn đặt trước (bucket=RESERVED).' });
 
 export const settingsInput = z.object({
   sapNgay: z.number().int().min(1).max(30),
@@ -73,6 +84,8 @@ export const settingsInput = z.object({
   datMode: z.enum(['all', 'upcoming']),
   datNgay: z.number().int().min(1).max(30),
   tonMode: z.enum(['all', 'ready']),
+  /** Số lô hiển thị ở khối “Lô sắp sẵn bán” trên Trang chủ (lô mới nhất theo ngày tạo). Thiếu trong dữ liệu cũ => 10. */
+  soLoTrangChu: z.number().int().min(1).max(50).default(10),
 });
 
 export type CreateBatchInput = z.infer<typeof createBatchInput>;

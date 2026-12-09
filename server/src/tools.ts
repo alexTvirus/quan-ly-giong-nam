@@ -45,11 +45,13 @@ export const TOOLS: Record<ToolName, ToolDef> = {
   },
   list_batches: {
     name: 'list_batches', write: false,
-    description: 'Danh sách lô giống kèm đã bán / đã đặt / tồn kho. Có thể lọc theo giống, trạng thái (READY còn hàng, SOLD_OUT hết hàng, CANCELLED đã hủy), khoảng ngày cấy, từ khóa.',
+    description: 'Danh sách lô giống kèm đã bán / đã đặt / tồn kho. Có thể lọc theo giống, trạng thái (READY còn hàng, SOLD_OUT hết hàng, CANCELLED đã hủy), khoảng ngày cấy, từ khóa, và ngày hẹn lấy của đơn đặt phôi còn chờ lấy (pickup_from/pickup_to).',
     shape: {
       strain_id: z.number().int().positive().optional(),
       status: z.string().optional().describe('READY | SOLD_OUT | CANCELLED (không phân biệt hoa thường)'),
       from: isoDate.optional(), to: isoDate.optional(), q: z.string().optional(),
+      pickup_from: isoDate.optional().describe('chỉ lấy lô có đơn đặt phôi (đang chờ lấy) hẹn lấy từ ngày này'),
+      pickup_to: isoDate.optional().describe('... đến ngày này'),
     },
     run: (svc, _ctx, a) => svc.batches.list(a),
   },
@@ -81,9 +83,11 @@ export const TOOLS: Record<ToolName, ToolDef> = {
   },
   get_stats: {
     name: 'get_stats', write: false,
-    description: 'Thống kê + tìm kiếm chi tiết trong khoảng ngày. Lọc theo loại giống (strain_id hoặc tên giống strain), trạng thái lô (status) và trạng thái bịch (bucket): AVAILABLE = tồn kho chưa bị đặt trước, RESERVED = đã đặt trước, SOLD = đã bán, ALL = cả ba. Trả về tổng, theo từng giống và danh sách items, mỗi item có batch_code và link tới vị trí lô. Ngày lọc: ngày cấy (AVAILABLE), ngày đặt (RESERVED), ngày bán (SOLD).',
+    description: 'Thống kê + tìm kiếm chi tiết trong khoảng ngày. Lọc theo loại giống (strain_id hoặc tên giống strain), trạng thái lô (status) và trạng thái bịch (bucket): AVAILABLE = tồn kho chưa bị đặt trước, RESERVED = đã đặt trước, SOLD = đã bán, ALL = cả ba. Trả về tổng, theo từng giống và danh sách items, mỗi item có batch_code và link tới vị trí lô. Ngày lọc: ngày cấy (AVAILABLE), ngày đặt (RESERVED), ngày bán (SOLD). Để tìm đơn đặt phôi theo NGÀY HẸN LẤY (vd "ai hẹn lấy ngày 20/12", "đơn hẹn lấy trong 7 ngày tới") dùng pickup_from/pickup_to (from/to có thể bỏ trống); kết quả khi đó chỉ gồm đơn đặt trước, xếp theo ngày hẹn lấy, mỗi dòng có customer, quantity, pickup_date.',
     shape: {
-      from: isoDate, to: isoDate,
+      from: isoDate.optional(), to: isoDate.optional(),
+      pickup_from: isoDate.optional().describe('ngày hẹn lấy từ (đơn đặt phôi), YYYY-MM-DD'),
+      pickup_to: isoDate.optional().describe('ngày hẹn lấy đến, YYYY-MM-DD (cùng giá trị với pickup_from nếu chỉ 1 ngày)'),
       strain_id: z.number().int().positive().optional(),
       strain: z.string().optional().describe('tên HOẶC ký hiệu giống, không phân biệt hoa thường (dùng khi chưa biết strain_id)'),
       status: z.string().optional().describe('trạng thái LÔ: READY | SOLD_OUT | CANCELLED'),
