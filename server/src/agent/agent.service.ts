@@ -23,13 +23,54 @@ export type AgentState = {
   pending: Pending | null;
   sources: string[];
 };
+export type UiLink =
+  | { type: 'open_stats'; from: string; to: string; strain_id?: number; bucket?: string; status?: string }
+  | { type: 'open_kho'; strain_id?: number; from?: string; to?: string; status?: string; q?: string; count: number }
+  | { type: 'open_batch'; code: string; label?: string };
+
+/** Dựng link từ các lần ĐỌC dữ liệu trong lượt này, để người dùng bấm xem đúng kết quả vừa tìm. Chỉ dựa vào dữ liệu thật server vừa trả. */
+export function buildLinks(reads: { name: string; args: any; out: unknown }[]): UiLink[] {
+  const links: UiLink[] = [];
+  const stats = reads.find((r) => r.name === 'get_stats' && r.out && !(r.out as any).error);
+  if (stats) {
+    const o = stats.out as any;
+    links.push({
+      type: 'open_stats', from: o.from, to: o.to,
+      ...(o.strain_id ? { strain_id: o.strain_id } : {}),
+      ...(o.bucket && o.bucket !== 'ALL' ? { bucket: o.bucket } : {}),
+      ...(stats.args.status ? { status: String(stats.args.status).toUpperCase() } : {}),
+    });
+  }
+  const lists = reads.filter((r) => r.name === 'list_batches' && Array.isArray(r.out) && (r.out as any[]).length > 0);
+  if (lists.length) {
+    const rows = lists.flatMap((r) => r.out as any[]);
+    const a0 = lists[0].args ?? {};
+    const sameStrain = lists.length === 1 ? a0.strain_id : undefined;
+    links.push({
+      type: 'open_kho', count: rows.length,
+      ...(sameStrain ? { strain_id: Number(sameStrain) } : {}),
+      ...(a0.from ? { from: a0.from } : {}), ...(a0.to ? { to: a0.to } : {}),
+      ...(a0.status ? { status: String(a0.status).toUpperCase() } : {}),
+      ...(a0.q ? { q: String(a0.q) } : {}),
+    });
+    if (a0.from && a0.to && !stats) links.push({ type: 'open_stats', from: a0.from, to: a0.to, ...(sameStrain ? { strain_id: Number(sameStrain) } : {}) });
+    if (rows.length <= 8) for (const b of rows) links.push({ type: 'open_batch', code: b.code, label: b.code });
+  }
+  const seen = new Set(links.filter((l) => l.type === 'open_batch').map((l: any) => l.code));
+  const one = reads.filter((r) => r.name === 'get_batch' && r.out && !(r.out as any).error);
+  if (one.length === 1 && !seen.has((one[0].out as any).code)) links.push({ type: 'open_batch', code: (one[0].out as any).code });
+  return links;
+}
+
 export type AgentReply = {
   conversation_id: string;
   kind: 'text' | 'question' | 'confirm' | 'result' | 'error';
   text: string;
   confirm?: { pending_id: string; title: string; rows: Row[] };
   result?: { type: 'batch_created' | 'allocation_created' | 'batch_cancelled'; batch_code: string };
-  ui?: { type: 'open_stats'; from: string; to: string; strain_id?: number; bucket?: string; status?: string } | { type: 'open_batch'; code: string };
+  /** Nút/link kèm câu trả lời; giao diện hiển thị để bấm sang tab Thống kê / Phòng quản lý giống / chi tiết lô. */
+  ui?: UiLink;
+  links?: UiLink[];
   slots?: SlotState;
   /** true khi dữ liệu đã đổi: frontend nên tải lại danh sách lô. */
   changed: boolean;
@@ -192,17 +233,8 @@ export class AgentService {
     }
 
     if (out.kind === 'text') {
-      const stats = reads.find((r) => r.name === 'get_stats');
-      const one = reads.filter((r) => r.name === 'get_batch');
-      const ui: AgentReply['ui'] = stats
-        ? {
-            type: 'open_stats', from: (stats.out as any).from, to: (stats.out as any).to,
-            ...((stats.out as any).strain_id ? { strain_id: (stats.out as any).strain_id } : {}),
-            ...((stats.out as any).bucket && (stats.out as any).bucket !== 'ALL' ? { bucket: (stats.out as any).bucket } : {}),
-            ...(stats.args.status ? { status: String(stats.args.status).toUpperCase() } : {}),
-          }
-        : one.length === 1 ? { type: 'open_batch', code: (one[0].out as any).code } : undefined;
-      return reply({ kind: 'text', text: out.text, ui });
+      const links = buildLinks(reads);
+      return reply({ kind: 'text', text: out.text, ui: links[0], ...(links.length ? { links } : {}) });
     }
 
     // 6) LLM muốn GHI: backend kiểm tra slot bằng code, KHÔNG ghi ngay

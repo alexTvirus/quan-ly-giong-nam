@@ -113,3 +113,26 @@ INSERT INTO allocations (batch_id, customer, quantity, status, order_date, creat
     m.sqlite.close();
   });
 });
+
+describe('Agent: tìm lô và trả link tới kết quả', () => {
+  it('tìm lô p45 cấy tháng 11/2026 -> liệt kê đúng + link Quản lý giống, Thống kê và từng lô', async () => {
+    const { svc, app } = await makeApp();
+    await svc.batches.create({ strain_id: 2, total_kg: 17, production_date: '2026-11-01' }, manager);
+    await svc.batches.create({ strain_id: 2, total_kg: 36, production_date: '2026-11-13' }, manager);
+    await svc.batches.create({ strain_id: 3, total_kg: 9, production_date: '2026-11-20' }, manager); // p60: không được lẫn vào
+    const r = (await app.inject({ method: 'POST', url: '/agent/chat', payload: { message: 'Tìm các lô sò trắng p45, có ngày cấy trong tháng 11/2026' } })).json();
+    expect(r.kind).toBe('text');
+    expect(r.text).toMatch(/Có 2 lô Sò trắng 45 \(p45\) có ngày cấy 01\/11\/2026 – 30\/11\/2026: 20261101-01 \(17kg/);
+    expect(r.text).toMatch(/20261113-01 \(36kg/);
+    expect(r.text).not.toMatch(/20261120/);
+    const t = r.links.map((l: any) => l.type);
+    expect(t).toEqual(['open_kho', 'open_stats', 'open_batch', 'open_batch']);
+    expect(r.links[0]).toMatchObject({ type: 'open_kho', strain_id: 2, from: '2026-11-01', to: '2026-11-30', count: 2 });
+    expect(r.links[1]).toMatchObject({ type: 'open_stats', strain_id: 2, from: '2026-11-01', to: '2026-11-30' });
+    expect(r.links.slice(2).map((l: any) => l.code).sort()).toEqual(['20261101-01', '20261113-01']);
+    expect(r.ui.type).toBe('open_kho'); // tương thích bản cũ
+    const none = (await app.inject({ method: 'POST', url: '/agent/chat', payload: { message: 'tìm lô nm cấy tháng 3/2026' } })).json();
+    expect(none.text).toMatch(/Không có lô .*Nấm mèo.* nào có ngày cấy/);
+    expect(none.links).toBeUndefined();
+  });
+});

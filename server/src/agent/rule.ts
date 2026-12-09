@@ -1,5 +1,5 @@
 import { addDaysISO } from '../domain/dates';
-import { removeDiacritics } from '../domain/text';
+import { compactKey, removeDiacritics } from '../domain/text';
 import type { ToolName } from '../tools';
 import type { ExecInput, ExecOutput, LlmProvider, RouteInput } from './llm';
 import type { GroupSel } from './toolTree';
@@ -55,6 +55,41 @@ export function extractRange(text: string, base: string): { from: string; to: st
   return { from: iso(m[1], m[2], m[3]), to: iso(m[4], m[5], m[6]) };
 }
 
+/** "tháng 11/2026", "tháng 11", "tháng này", "tháng trước" -> khoảng ngày của cả tháng. */
+export function extractMonth(text: string, base: string): { from: string; to: string } | null {
+  const n = norm(text);
+  let y = Number(base.slice(0, 4)); let mo = Number(base.slice(5, 7));
+  if (/thang (nay|hien tai)/.test(n)) { /* giữ tháng hiện tại */ }
+  else if (/thang (truoc|vua roi|qua)/.test(n)) { mo -= 1; if (mo === 0) { mo = 12; y -= 1; } }
+  else {
+    const m = n.match(/thang\s*(\d{1,2})(?:\s*(?:\/|-|nam)?\s*(\d{4}))?/);
+    if (!m || +m[1] < 1 || +m[1] > 12) return null;
+    mo = Number(m[1]); if (m[2]) y = Number(m[2]);
+  }
+  const first = `${y}-${String(mo).padStart(2, '0')}-01`;
+  return { from: first, to: lastDay(first) };
+}
+
+/** Khoảng thời gian trong câu: từ A đến B | tháng M/YYYY | N ngày qua | một ngày. null nếu không nói gì về thời gian. */
+export function extractPeriod(raw: string, today: string): { from: string; to: string } | null {
+  const n = norm(raw);
+  const r = extractRange(raw, today);
+  if (r) return r;
+  const mon = extractMonth(raw, today);
+  if (mon) return mon;
+  const lastN = n.match(/(\d+)\s*ngay\s*(?:qua|gan day)/);
+  if (lastN) return { from: addDaysISO(today, -(Number(lastN[1]) - 1)), to: today };
+  const one = extractDate(raw, today);
+  return one ? { from: one, to: one } : null;
+}
+
+/** Nếu câu có đúng ký hiệu của một giống (cả từ, vd "p45") thì đó là cách gọi chính xác nhất, thắng mọi cách khớp tên một phần ("sò trắng"). */
+export function symbolPhrase(text: string, strains: { code: string }[]): string | null {
+  const tokens = new Set(norm(text).split(/[^a-z0-9]+/).filter(Boolean));
+  const hit = strains.find((s) => { const c = compactKey(s.code); return c.length > 0 && tokens.has(c); });
+  return hit ? hit.code : null;
+}
+
 /** Tìm đoạn tên giống dài nhất (theo từ) xuất hiện trong câu. "sò" -> "so" (mơ hồ), "sò trắng 30" -> đủ tên. */
 export function matchStrainPhrase(text: string, strainNames: string[]): string | null {
   const msg = ` ${norm(text).split(/[^a-z0-9]+/).filter(Boolean).join(' ')} `;
@@ -84,9 +119,9 @@ export class RuleProvider implements LlmProvider {
     const pick = (large: GroupSel['large_group'], small: GroupSel['small_group']) => ({ large_group: large, small_group: small }) as GroupSel;
     if (/\b(thong ke|bao cao)\b/.test(n)) return pick('report', 'stats_report');
     // Tìm theo trạng thái bịch + ngày: "tìm bịch đã bán ngày 5/12", "tồn chưa đặt từ 01/12 đến 07/12"
-    if (/\b(da ban|da dat|chua dat|chua bi dat|dat truoc)\b/.test(n) && /(\d{1,2}\/\d{1,2}|hom nay|hom qua|thang nay|\d+ ngay qua)/.test(n)) return pick('report', 'stats_report');
+    if (/\b(da ban|da dat|chua dat|chua bi dat|dat truoc)\b/.test(n) && /(\d{1,2}\/\d{1,2}|hom nay|hom qua|thang (nay|truoc|\d)|\d+ ngay qua)/.test(n)) return pick('report', 'stats_report');
     if (/\bhuy\b.*\blo\b/.test(n)) return pick('batch', 'batch_modify');
-    if (/con bao nhieu|ton kho|chi tiet|danh sach|lo nao|xem lo|\bton\b/.test(n)) return pick('batch', 'batch_query');
+    if (/con bao nhieu|ton kho|chi tiet|danh sach|lo nao|xem lo|\bton\b|\btim (kiem )?(cac |tat ca |nhung )?(lo|bich)\b|\b(loc|liet ke|tra cuu)\b|\bcac lo\b/.test(n)) return pick('batch', 'batch_query');
     if (/\b(dat|ban|chia)\b/.test(n) && /(bich|\blo\b|\d{8}-\d{2})/.test(n)) return pick('batch', 'batch_modify');
     if (/\b(tao|them|cay)\b/.test(n)) return pick('batch', 'batch_create');
     return i.current;
@@ -104,7 +139,8 @@ export class RuleProvider implements LlmProvider {
       const spoken = raw.match(/(?:tạo|tao|thêm|them)\s+(?:lô|lo)\s+(?:giống\s+)?([^,.;\d]+?)(?=\s*(?:[,.;\d]|cấy|cay\b|kg\b|$))/i)?.[1]?.trim();
       // Người dùng gọi giống bằng TÊN hoặc KÝ HIỆU (có thể kèm số như "sò trắng 45" / "p45"), nên ưu tiên cụm khớp dài nhất.
       const known = matchStrainPhrase(raw, strains.flatMap((s) => [s.name, s.code]));
-      const phrase = spoken && known ? (norm(known).includes(norm(spoken)) ? known : spoken) : (spoken || known);
+      const sym = symbolPhrase(raw, strains);
+      const phrase = sym ?? (spoken && known ? (norm(known).includes(norm(spoken)) ? known : spoken) : (spoken || known));
       if (phrase) args.strain_name = phrase;
       const kg = extractKg(raw);
       const bare = n.match(/^\s*(\d+(?:[.,]\d+)?)\s*$/);
@@ -154,9 +190,24 @@ export class RuleProvider implements LlmProvider {
         return { kind: 'text', text: `Lô ${b.code} • ${b.strain_name}: tổng ${b.quantity}, đã bán ${b.sold}, đã đặt ${b.reserved}, còn ${b.stock} bịch. Sẵn bán ${fmtDate(b.ready_date)}.${lines.length ? ' Chia: ' + lines.join('; ') + '.' : ''}` };
       }
       const strains = (await i.runRead('list_strains', {})) as { id: number; name: string; code: string }[];
-      const phrase = matchStrainPhrase(raw, strains.flatMap((s) => [s.name, s.code]));
+      const phrase = symbolPhrase(raw, strains) ?? matchStrainPhrase(raw, strains.flatMap((s) => [s.name, s.code]));
       const matched = phrase ? strains.filter((s) => norm(`${s.name} ${s.code}`).includes(phrase)) : strains;
       if (phrase && matched.length > 1) return { kind: 'text', text: `“${phrase}” khớp ${matched.length} giống: ${matched.map((s, k) => `${k + 1}) ${s.name}`).join(', ')}. Bạn muốn hỏi giống nào?` };
+      // Tìm lô theo giống và/hoặc ngày cấy: liệt kê từng lô (kèm link ở giao diện).
+      const period = extractPeriod(raw, today);
+      if (period) {
+        const found: any[] = [];
+        for (const s of matched.length === strains.length ? [undefined] : matched) {
+          const part = (await i.runRead('list_batches', { ...(s ? { strain_id: s.id } : {}), from: period.from, to: period.to })) as any[];
+          found.push(...part);
+        }
+        found.sort((x, y) => x.production_date.localeCompare(y.production_date) || x.code.localeCompare(y.code));
+        const what = matched.length === strains.length ? 'lô' : `lô ${matched.map((s) => `${s.name} (${s.code})`).join(' / ')}`;
+        const when = `${fmtDate(period.from)}${period.from === period.to ? '' : ` – ${fmtDate(period.to)}`}`;
+        if (!found.length) return { kind: 'text', text: `Không có ${what} nào có ngày cấy ${when}.` };
+        const shown = found.slice(0, 12).map((b) => `${b.code} (${b.total_kg}kg${matched.length === strains.length || matched.length > 1 ? `, ${b.strain_name}` : ''}, còn ${b.stock} bịch)`);
+        return { kind: 'text', text: `Có ${found.length} ${what} có ngày cấy ${when}: ${shown.join('; ')}${found.length > shown.length ? `; … (+${found.length - shown.length} lô nữa)` : ''}.` };
+      }
       const lines: string[] = [];
       for (const s of matched) {
         const lots = (await i.runRead('list_batches', { strain_id: s.id })) as any[];
@@ -171,14 +222,10 @@ export class RuleProvider implements LlmProvider {
       const strains = (await i.runRead('list_strains', {})) as { id: number; name: string; code: string }[];
       let from = `${today.slice(0, 7)}-01`;
       let to = lastDay(today);
-      const r = extractRange(raw, today);
-      const lastN = n.match(/(\d+)\s*ngay\s*(?:qua|gan day)/);
-      const one = extractDate(raw, today);
-      if (r) ({ from, to } = r);
-      else if (lastN) { from = addDaysISO(today, -(Number(lastN[1]) - 1)); to = today; }
-      else if (one) { from = one; to = one; }
+      const period = extractPeriod(raw, today);
+      if (period) ({ from, to } = period);
       const args: Record<string, any> = { from, to };
-      const phrase = matchStrainPhrase(raw, strains.flatMap((s) => [s.name, s.code]));
+      const phrase = symbolPhrase(raw, strains) ?? matchStrainPhrase(raw, strains.flatMap((s) => [s.name, s.code]));
       if (phrase) args.strain = phrase;
       // trạng thái bịch: đã bán / đã đặt trước / tồn kho chưa đặt
       if (/\b(da ban|ban duoc)\b/.test(n)) args.bucket = 'SOLD';

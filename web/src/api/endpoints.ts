@@ -9,6 +9,7 @@ export type ChatReply = {
   confirm?: { pending_id: string; title: string; rows: { label: string; value: string }[] };
   result?: { type: 'batch_created' | 'allocation_created' | 'batch_cancelled'; batch_code: string };
   ui?: ChatUi;
+  links?: ChatUi[];
   changed: boolean;
 };
 export type ChatHistory = {

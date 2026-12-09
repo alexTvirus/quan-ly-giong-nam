@@ -38,11 +38,15 @@ export default function AgentChatPanel() {
             {m.result && m.result.type !== 'batch_cancelled' && (
               <button onClick={() => { s.openLotDetail(m.result!.batch_code); s.setAssistantOpen(false); }} className="mt-2 flex items-center gap-1.5 rounded-xl bg-[var(--green)] px-3 py-2.5 text-[13px] font-bold text-white"><ExternalLink size={15} /> Xem chi tiết lô {m.result.batch_code}</button>
             )}
-            {m.ui?.type === 'open_stats' && (
-              <button onClick={() => { const u = m.ui as { from: string; to: string; strain_id?: number; bucket?: string; status?: string }; s.openStats(u.from, u.to, u.strain_id, u.bucket, u.status); s.setAssistantOpen(false); }} className="mt-2 flex items-center gap-1.5 rounded-xl border bg-white px-3 py-2.5 text-[13px] font-bold"><BarChart3 size={15} /> Mở trang Thống kê</button>
-            )}
-            {m.ui?.type === 'open_batch' && (
-              <button onClick={() => { s.openLotDetail((m.ui as { code: string }).code); s.setAssistantOpen(false); }} className="mt-2 flex items-center gap-1.5 rounded-xl border bg-white px-3 py-2.5 text-[13px] font-bold"><ExternalLink size={15} /> Xem chi tiết lô</button>
+            {(m.links ?? (m.ui ? [m.ui] : [])).length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(m.links ?? (m.ui ? [m.ui] : [])).map((u, i) => {
+                  const btn = 'flex items-center gap-1.5 rounded-xl border bg-white px-3 py-2 text-[13px] font-bold';
+                  if (u.type === 'open_stats') return <button key={i} onClick={() => { s.openStats(u.from, u.to, u.strain_id, u.bucket, u.status); s.setAssistantOpen(false); }} className={btn}><BarChart3 size={15} /> Mở trang Thống kê</button>;
+                  if (u.type === 'open_kho') return <button key={i} onClick={() => s.openKho(u)} className={`${btn} border-[var(--green)] text-[var(--green)]`}><ExternalLink size={15} /> Xem {u.count} lô ở Phòng quản lý giống</button>;
+                  return <button key={i} onClick={() => { s.openLotDetail(u.code); s.setAssistantOpen(false); }} className={btn}><ExternalLink size={15} /> {u.label ?? `Lô ${u.code}`}</button>;
+                })}
+              </div>
             )}
           </div>
         ))}
@@ -63,10 +67,11 @@ export default function AgentChatPanel() {
 
 /** Biến link lô (#/kho/MÃ hoặc URL tuyệt đối kết thúc bằng #/kho/MÃ) trong tin nhắn thành link bấm được. */
 function Linkified({ text, onOpen }: { text: string; onOpen: (code: string) => void }) {
-  const parts = text.split(/((?:https?:\/\/\S*?)?#\/kho\/[\w-]+)/g);
+  const parts = text.split(/((?:https?:\/\/\S*?)?#\/kho\/[\w-]+|\b\d{8}-\d{2}\b)/g);
   return <>{parts.map((p, i) => {
-    const m = p.match(/#\/kho\/([\w-]+)$/);
+    const m = p.match(/#\/kho\/([\w-]+)$/) ?? p.match(/^(\d{8}-\d{2})$/);
     if (!m) return <span key={i}>{p}</span>;
-    return <a key={i} href={p.startsWith('#') ? p : `#/kho/${m[1]}`} onClick={e => { e.preventDefault(); onOpen(m[1]); }} className="font-bold underline">Mở lô {m[1]}</a>;
+    const bare = /^\d{8}-\d{2}$/.test(p);
+    return <a key={i} href={`#/kho/${m[1]}`} onClick={e => { e.preventDefault(); onOpen(m[1]); }} className="font-bold underline">{bare ? p : `Mở lô ${m[1]}`}</a>;
   })}</>;
 }

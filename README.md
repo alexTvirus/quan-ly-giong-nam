@@ -105,3 +105,8 @@ tool chạy dưới quyền đúng người đó (nhân viên không hủy đư�
 - **Tạo lô có hộp xác nhận**, nút bị khóa khi đang gửi (chống bấm liên tục tạo trùng, kèm Idempotency-Key), tạo xong form được xóa trống.
 - **Phòng quản lý giống**: nút "Sửa thông tin lô giống" và "Hủy lô giống" chỉ nằm ở phần chi tiết lô (phía trên Đặt phôi), không còn trong danh sách lô.
 - DB cũ (ready_date NOT NULL) tự được dựng lại để cho phép null, dữ liệu cũ giữ nguyên; giống cũ ("Sò trắng 30"…) đổi tên/ký hiệu ở Admin.
+
+## Trợ lý tìm kiếm: trả link tới kết quả
+
+- Hỏi kiểu "Tìm các lô sò trắng p45, có ngày cấy trong tháng 11/2026" (hoặc "tháng này", "tháng trước", "từ 01/11 đến 15/11", "7 ngày qua"): trợ lý liệt kê lô và đính kèm link bấm được.
+- `POST /agent/chat` trả thêm `links: [...]` (và `ui` = link đầu, tương thích cũ): `open_kho` (mở Phòng quản lý giống đã lọc sẵn theo giống, khoảng ngày cấy, trạng thái, từ khóa), `open_stats` (mở Thống kê với bộ lọc tương ứng), `open_batch` (mở chi tiết từng lô, tối đa 8 lô). Link chỉ dựng từ dữ liệu server vừa đọc, dùng chung cho chế độ LLM và chế độ rule. Mã lô trong câu trả lời cũng bấm được.

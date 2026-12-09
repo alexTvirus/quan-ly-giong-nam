@@ -29,6 +29,7 @@ export type MushroomStore = {
   listening: boolean;
   chat: ChatMessage[]; chatBusy: boolean; sendChat: (text?: string) => Promise<void>; answerConfirm: (yes: boolean) => Promise<void>; resetChat: () => void;
   openStats: (from: string, to: string, strainId?: number, bucket?: string, status?: string) => void;
+  openKho: (f: { strain_id?: number; from?: string; to?: string; status?: string; q?: string }) => void;
   settings: DashboardSettings; draftSettings: DashboardSettings; setDraftSettings: (v: DashboardSettings) => void;
   adminSaving: boolean; adminMsg: string;
   fGiong: string; setFGiong: (v: string) => void; fKg: number; setFKg: (v: number) => void;
@@ -208,6 +209,18 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
   }
   function goToKhoAll() { clearKhoFilters(); setSelectedLot(null); setTab('kho'); }
   function goToKhoWithStatus(status: string) { clearKhoFilters(); setFilterTrangThai(status); setSelectedLot(null); setTab('kho'); }
+  /** Mở tab Phòng quản lý giống với đúng bộ lọc của kết quả trợ lý vừa tìm (giống, khoảng ngày cấy, trạng thái, từ khóa). */
+  function openKho(f: { strain_id?: number; from?: string; to?: string; status?: string; q?: string }) {
+    clearKhoFilters();
+    const g = f.strain_id ? giongs.find(x => x.id === f.strain_id) : undefined;
+    if (g) setFilterGiong(g.ma);
+    if (f.from) setFilterTuNgayCay(f.from);
+    if (f.to) setFilterDenNgayCay(f.to);
+    const st = ({ READY: 'SanSang', SOLD_OUT: 'HetHang', CANCELLED: 'DaHuy' } as Record<string, string>)[f.status ?? ''];
+    if (st) setFilterTrangThai(st);
+    if (f.q) setSearchLot(f.q);
+    setSelectedLot(null); setTab('kho'); setAssistantOpen(false);
+  }
   function openLotDetail(maLo: string) { setSelectedLot(maLo); setKhoError(''); setTab('kho'); }
 
   const tonKho = (maLo: string) => tonKhoOf(lots, allocs, maLo);
@@ -484,7 +497,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     try {
       const r = await backend.agentChat({ conversation_id: conversationId, ...body });
       if (r.conversation_id !== conversationId) { setConversationId(r.conversation_id); try { localStorage.setItem('qlgn_conversation', r.conversation_id); } catch { /* bỏ qua */ } }
-      setChat(h => [...h, { role: 'ai', text: r.text, kind: r.kind, confirm: r.confirm, result: r.result, ui: r.ui }]);
+      setChat(h => [...h, { role: 'ai', text: r.text, kind: r.kind, confirm: r.confirm, result: r.result, ui: r.ui, links: r.links ?? (r.ui ? [r.ui] : undefined) }]);
       if (r.changed) { try { await reloadRecords(); } catch { /* giữ dữ liệu cũ */ } }
       if (voiceRef.current && r.kind !== 'confirm') speak(r.text);
     } catch (e) {
@@ -561,7 +574,7 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     filteredLots, khoTotalPages, khoSafePage, paginatedLots, activeKhoFilters,
     selected, selectedAllocs, sameTypeOthers, statsData, statsLoading, statsError, stBucket, setStBucket,
     previewLots, fNgaySanSang, setFNgaySanSang, pendingCreate, setPendingCreate, confirmCreateLot,
-    clearKhoFilters, goToKhoAll, goToKhoWithStatus, openLotDetail,
+    clearKhoFilters, goToKhoAll, goToKhoWithStatus, openLotDetail, openKho,
     reloadRecords, saveSettings, restoreDefaultSettings,
     saveStrain, createLot, createAlloc, changeAllocStatus, startEditLot, cancelEdit, confirmCancelLot,
     handleCreateLotForm, handleDatPhieu, handleBanTrucTiep,
