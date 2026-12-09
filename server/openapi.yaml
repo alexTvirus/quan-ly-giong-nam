@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Quản lý giống nấm API
+  version: 2.0.0
+  description: |
+    Nguồn sự thật duy nhất. REST, MCP (/mcp) và Agent (/agent/chat) đều gọi chung tầng Service.
+    Lỗi luôn có dạng {"error":{"code","message","details"}}; code: VALIDATION 400, UNAUTHORIZED 401, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409, BUSINESS_RULE 422, RATE_LIMITED 429.
+    Auth: AUTH_MODE=dev (mặc định, X-User-Id tùy chọn) hoặc AUTH_MODE=token (Authorization: Bearer).
+servers: [{ url: http://localhost:3001 }]
+components:
+  securitySchemes: { bearer: { type: http, scheme: bearer } }
+  parameters:
+    IdemKey: { name: Idempotency-Key, in: header, schema: { type: string }, description: Gửi lại cùng khóa => trả kết quả cũ, không tạo trùng }
+    BatchId: { name: id, in: path, required: true, schema: { type: string }, description: id số hoặc mã lô 20261201-01 }
+paths:
+  /api/strains: { get: { summary: Danh sách loại giống }, post: { summary: Tạo loại giống, requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, code: { type: string, description: ký hiệu giống (vd t30; đổi được) }, shelf_days: { type: integer }, description: { type: string } } } } } } } }
+  /api/strains/{id}: { get: { summary: Chi tiết loại giống, parameters: [{ name: id, in: path, required: true, schema: { type: integer } }] }, patch: { summary: Sửa tên / ký hiệu / số ngày ăn giống (chỉ quản lý; tên và ký hiệu không được trùng giống khác, không phân biệt hoa thường), parameters: [{ name: id, in: path, required: true, schema: { type: integer } }] } }
+  /api/batches:
+    get: { summary: Danh sách lô kèm đã bán/đã đặt/tồn, parameters: [{ name: strain_id, in: query, schema: { type: integer } }, { name: status, in: query, schema: { enum: [READY, NOT_READY, SOLD_OUT, CANCELLED] } }, { name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }, { name: q, in: query, schema: { type: string } }] }
+    post:
+      summary: Tạo lô
+      parameters: [{ $ref: '#/components/parameters/IdemKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [strain_id, total_kg, production_date], properties: { strain_id: { type: integer }, total_kg: { type: number, exclusiveMinimum: 0 }, quantity: { type: integer, minimum: 1, description: mặc định = số kg }, production_date: { type: string, format: date, description: không ở tương lai }, planter: { type: string }, note: { type: string } } } } } }
+      responses: { '201': { description: Đã tạo }, '200': { description: Replay theo Idempotency-Key }, '404': { description: strain_id không tồn tại }, '422': { description: Vi phạm luật nghiệp vụ } }
+  /api/batches/{id}: { get: { summary: Chi tiết lô + danh sách chia, parameters: [{ $ref: '#/components/parameters/BatchId' }] }, patch: { summary: Sửa lô (không giảm bịch dưới đã bán + đã đặt; lô hủy không sửa), parameters: [{ $ref: '#/components/parameters/BatchId' }] } }
+  /api/batches/{id}/split:
+    post:
+      summary: Chia lô - đặt trước (RESERVE) hoặc bán trực tiếp (SELL), không vượt tồn
+      parameters: [{ $ref: '#/components/parameters/BatchId' }, { $ref: '#/components/parameters/IdemKey' }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [customer, quantity, mode], properties: { customer: { type: string }, quantity: { type: integer }, mode: { enum: [RESERVE, SELL] }, pickup_date: { type: string, format: date } } } } } }
+  /api/batches/{id}/cancel: { post: { summary: Hủy lô (chỉ manager). Đặt trước còn lại -> DA_HUY, đã bán giữ nguyên, parameters: [{ $ref: '#/components/parameters/BatchId' }], requestBody: { content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } } } } }
+  /api/allocations: { get: { summary: Tất cả dòng chia lô } }
+  /api/allocations/{id}/sell: { post: { summary: Bán từ đặt trước, parameters: [{ name: id, in: path, required: true, schema: { type: integer } }] } }
+  /api/allocations/{id}/cancel: { post: { summary: Hủy đặt (tồn hồi lại), parameters: [{ name: id, in: path, required: true, schema: { type: integer } }] } }
+  /api/stats: { get: { summary: Thống kê theo khoảng ngày, parameters: [{ name: from, in: query, required: true, schema: { type: string, format: date } }, { name: to, in: query, required: true, schema: { type: string, format: date } }, { name: strain_id, in: query, schema: { type: integer } }, { name: status, in: query, schema: { type: string } }] } }
+  /api/settings: { get: { summary: Cài đặt Trang chủ }, put: { summary: Lưu cài đặt (chỉ manager) } }
+  /api/audit-logs: { get: { summary: Nhật ký thao tác - ai, kênh manual/chat/mcp, lệnh gốc (chỉ manager) } }
+  /api/me: { get: { summary: Người dùng hiện tại } }
+  /mcp: { post: { summary: MCP Streamable HTTP (stateless). Tools - list_strains, create_batch, list_batches, get_batch, split_batch, cancel_batch, get_stats } }
+  /agent/chat:
+    post:
+      summary: Chat với Agent. Gửi {message} hoặc {confirm:true|false} cho thẻ xác nhận. Rate limit theo người dùng.
+      requestBody: { content: { application/json: { schema: { type: object, properties: { conversation_id: { type: string, format: uuid }, message: { type: string, maxLength: 1000 }, confirm: { type: boolean } } } } } }
+  /agent/conversations/{id}: { get: { summary: Lịch sử + lệnh đang chờ xác nhận, parameters: [{ name: id, in: path, required: true, schema: { type: string } }] } }
+  /agent/conversations/{id}/usage: { get: { summary: Token LLM theo conversation_id, parameters: [{ name: id, in: path, required: true, schema: { type: string } }] } }

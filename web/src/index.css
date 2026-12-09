@@ -1,0 +1,28 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root{
+  --cream:#FFF7E8;
+  --cream2:#FDF0D5;
+  --surface:#FFFFFF;
+  --ink:#1E2B21;
+  --muted:#66766A;
+  --line:#EADFC6;
+  --green:#14532D;
+  --green2:#1B6B3A;
+  --green-soft:#E4EFE0;
+  --amber:#E9A23B;
+  --amber-soft:#FEF3D6;
+  --red:#B42318;
+  --red-soft:#FEECEB;
+  --blue:#1D5BA6;
+  --blue-soft:#E6EFFA;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--cream);color:var(--ink);font-family:'Be Vietnam Pro',system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,select,textarea{font-family:inherit}
+input,select,textarea{font-size:16px}
+.no-scrollbar::-webkit-scrollbar{display:none}
+.no-scrollbar{scrollbar-width:none}

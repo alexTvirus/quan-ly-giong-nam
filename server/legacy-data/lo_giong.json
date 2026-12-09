@@ -1,0 +1,50 @@
+[
+  {
+    "id": "rec_seed_lo1",
+    "value": {
+      "maLo": "20261201-01",
+      "maGiong": "Sò trắng 30",
+      "tongKg": 30,
+      "tongBich": 30,
+      "ngayCay": "2026-12-01",
+      "nguoiCay": "Anh Hùng",
+      "ghiChu": "Mẻ đầu tháng 12, phôi đẹp",
+      "clientId": "20261201-01"
+    },
+    "idempotency_key": "lot-20261201-01",
+    "createdAt": "2026-12-01T00:00:00.000Z",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "id": "rec_seed_lo2",
+    "value": {
+      "maLo": "20261203-01",
+      "maGiong": "Sò tím 45",
+      "tongKg": 20,
+      "tongBich": 20,
+      "ngayCay": "2026-12-03",
+      "nguoiCay": "Chị Lan",
+      "ghiChu": "",
+      "clientId": "20261203-01"
+    },
+    "idempotency_key": "lot-20261203-01",
+    "createdAt": "2026-12-03T00:00:00.000Z",
+    "updatedAt": "2026-12-03T00:00:00.000Z"
+  },
+  {
+    "id": "rec_seed_lo3",
+    "value": {
+      "maLo": "20261205-01",
+      "maGiong": "Nấm mèo",
+      "tongKg": 15,
+      "tongBich": 15,
+      "ngayCay": "2026-12-05",
+      "nguoiCay": "Anh Hùng",
+      "ghiChu": "Theo dõi ẩm độ",
+      "clientId": "20261205-01"
+    },
+    "idempotency_key": "lot-20261205-01",
+    "createdAt": "2026-12-05T00:00:00.000Z",
+    "updatedAt": "2026-12-05T00:00:00.000Z"
+  }
+]

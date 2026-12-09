@@ -1,0 +1,82 @@
+[
+  {
+    "id": "rec_seed_pb1",
+    "value": {
+      "clientId": "seed-a1",
+      "maLo": "20261201-01",
+      "ten": "Chị Lan",
+      "soBich": 4,
+      "trangThai": "DAT_TRUOC",
+      "ngayDat": "2026-12-02",
+      "ngayHenLay": "2026-12-20",
+      "ngayBan": ""
+    },
+    "idempotency_key": "pb-seed-a1",
+    "createdAt": "2026-12-02T00:00:00.000Z",
+    "updatedAt": "2026-12-02T00:00:00.000Z"
+  },
+  {
+    "id": "rec_seed_pb2",
+    "value": {
+      "clientId": "seed-a2",
+      "maLo": "20261201-01",
+      "ten": "Anh Hùng",
+      "soBich": 4,
+      "trangThai": "DAT_TRUOC",
+      "ngayDat": "2026-12-03",
+      "ngayHenLay": "2026-12-18",
+      "ngayBan": ""
+    },
+    "idempotency_key": "pb-seed-a2",
+    "createdAt": "2026-12-03T00:00:00.000Z",
+    "updatedAt": "2026-12-03T00:00:00.000Z"
+  },
+  {
+    "id": "rec_seed_pb3",
+    "value": {
+      "clientId": "seed-a3",
+      "maLo": "20261201-01",
+      "ten": "Chị Mai",
+      "soBich": 2,
+      "trangThai": "DAT_TRUOC",
+      "ngayDat": "2026-12-04",
+      "ngayHenLay": "2026-12-22",
+      "ngayBan": ""
+    },
+    "idempotency_key": "pb-seed-a3",
+    "createdAt": "2026-12-04T00:00:00.000Z",
+    "updatedAt": "2026-12-04T00:00:00.000Z"
+  },
+  {
+    "id": "rec_seed_pb4",
+    "value": {
+      "clientId": "seed-a4",
+      "maLo": "20261201-01",
+      "ten": "Bán lẻ tại trại",
+      "soBich": 5,
+      "trangThai": "DA_BAN",
+      "ngayDat": "2026-12-06",
+      "ngayHenLay": "",
+      "ngayBan": "2026-12-06"
+    },
+    "idempotency_key": "pb-seed-a4",
+    "createdAt": "2026-12-06T00:00:00.000Z",
+    "updatedAt": "2026-12-06T00:00:00.000Z"
+  },
+  {
+    "id": "rec_seed_pb5",
+    "value": {
+      "clientId": "seed-a5",
+      "maLo": "20261203-01",
+      "ten": "Anh Tuấn",
+      "soBich": 6,
+      "trangThai": "DAT_TRUOC",
+      "ngayDat": "2026-12-04",
+      "ngayHenLay": "2026-12-19",
+      "ngayBan": ""
+    },
+    "idempotency_key": "pb-seed-a5",
+    "createdAt": "2026-12-04T00:00:00.000Z",
+    "updatedAt": "2026-12-04T00:00:00.000Z"
+  }
+]

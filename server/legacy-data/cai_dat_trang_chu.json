@@ -1,0 +1,16 @@
+[
+  {
+    "id": "rec_seed_settings",
+    "value": {
+      "sapNgay": 3,
+      "banMode": "1",
+      "banMonths": 1,
+      "datMode": "all",
+      "datNgay": 7,
+      "tonMode": "all"
+    },
+    "idempotency_key": "cai-dat-trang-chu",
+    "createdAt": "2026-12-01T00:00:00.000Z",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  }
+]
