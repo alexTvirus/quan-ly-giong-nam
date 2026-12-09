@@ -50,7 +50,7 @@ export type StatBucket = 'all' | 'AVAILABLE' | 'RESERVED' | 'SOLD';
 export type LotStatus = 'SanSang' | 'HetHang' | 'DaHuy';
 
 export type ChatUi =
-  | { type: 'open_stats'; from: string; to: string; strain_id?: number; bucket?: string; status?: string }
+  | { type: 'open_stats'; from?: string; to?: string; strain_id?: number; bucket?: string; status?: string }
   | { type: 'open_kho'; strain_id?: number; from?: string; to?: string; status?: string; q?: string; pickup_from?: string; pickup_to?: string; count: number }
   | { type: 'open_batch'; code: string; label?: string };
 

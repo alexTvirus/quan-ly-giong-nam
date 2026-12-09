@@ -20,6 +20,8 @@ const NUM_WORD_RE = Object.keys(NUM_WORDS).sort((a, b) => b.length - a.length).j
 const norm = removeDiacritics;
 const CODE_RE = /\b(\d{8}-\d{2})\b/;
 /** Câu nhắc tới ngày hẹn lấy của đơn đặt phôi ("hẹn lấy", "ngày lấy", "lấy hàng"). */
+/** "có thể đặt (phôi) (trước)", "muốn đặt", "để đặt", "có thể mua": người hỏi đang TÌM LÔ CÒN HÀNG ĐỂ ĐẶT — khác "đã đặt trước" (đơn đã có). */
+const CAN_ORDER_RE = /\b(co the|duoc phep|muon|can|dang can|de|con)\s+(dat|mua)\b/;
 const PICKUP_RE = /\b(hen lay|ngay lay|lay hang|den lay)\b/;
 
 export function extractKg(text: string): number | null {
@@ -135,7 +137,11 @@ export class RuleProvider implements LlmProvider {
       if (strongSearch || (!looksWrite && !inWriteFlow)) return pick('report', 'stats_report');
     }
     // Tìm theo trạng thái bịch + ngày: "tìm bịch đã bán ngày 5/12", "tồn chưa đặt từ 01/12 đến 07/12"
-    if (/\b(da ban|da dat|chua dat|chua bi dat|dat truoc)\b/.test(n) && /(\d{1,2}\/\d{1,2}|hom nay|hom qua|thang (nay|truoc|\d)|\d+ ngay qua)/.test(n)) return pick('report', 'stats_report');
+    const canOrder = CAN_ORDER_RE.test(n);
+    const hasNumberOrCode = extractBich(i.message) !== null || CODE_RE.test(i.message);
+    // "Tìm tất cả sò tím 30, có thể đặt phôi trước" = tra cứu lô còn hàng, KHÔNG phải lệnh đặt (không có số bịch / mã lô).
+    if (!hasNumberOrCode && (canOrder || /^\s*tim(\s+kiem)?\b/.test(n) || /tìm/i.test(i.message) || /\btat ca\b/.test(n))) return pick('batch', 'batch_query');
+    if (!canOrder && /\b(da ban|da dat|chua dat|chua bi dat|dat truoc)\b/.test(n) && /(\d{1,2}\/\d{1,2}|hom nay|hom qua|thang (nay|truoc|\d)|\d+ ngay qua)/.test(n)) return pick('report', 'stats_report');
     if (/\bhuy\b.*\blo\b/.test(n)) return pick('batch', 'batch_modify');
     if (/con bao nhieu|ton kho|chi tiet|danh sach|lo nao|xem lo|\bton\b|\btim (kiem )?(cac |tat ca |nhung )?(lo|bich)\b|\b(loc|liet ke|tra cuu)\b|\bcac lo\b/.test(n)) return pick('batch', 'batch_query');
     if (/\b(dat|ban|chia)\b/.test(n) && /(bich|\blo\b|\d{8}-\d{2})/.test(n)) return pick('batch', 'batch_modify');
@@ -209,20 +215,26 @@ export class RuleProvider implements LlmProvider {
       const phrase = symbolPhrase(forStrain(raw), strains) ?? matchStrainPhrase(forStrain(raw), strains.flatMap((s) => [s.name, s.code]));
       const matched = phrase ? strains.filter((s) => norm(`${s.name} ${s.code}`).includes(phrase)) : strains;
       if (phrase && matched.length > 1) return { kind: 'text', text: `“${phrase}” khớp ${matched.length} giống: ${matched.map((s, k) => `${k + 1}) ${s.name}`).join(', ')}. Bạn muốn hỏi giống nào?` };
-      // Tìm lô theo giống và/hoặc ngày cấy: liệt kê từng lô (kèm link ở giao diện).
+      // Tìm lô theo giống / ngày cấy / "có thể đặt": liệt kê từng lô (kèm link ở giao diện). Không nói ngày => tìm ở MỌI ngày.
       const period = extractPeriod(raw, today);
-      if (period) {
+      const canOrder = CAN_ORDER_RE.test(n);
+      const searching = /^\s*tim(\s+kiem)?\b/.test(n) || /tìm/i.test(raw) || /\btat ca\b/.test(n);
+      if (period || canOrder || (searching && phrase)) {
         const found: any[] = [];
         for (const s of matched.length === strains.length ? [undefined] : matched) {
-          const part = (await i.runRead('list_batches', { ...(s ? { strain_id: s.id } : {}), from: period.from, to: period.to })) as any[];
+          const part = (await i.runRead('list_batches', {
+            ...(s ? { strain_id: s.id } : {}),
+            ...(period ? { from: period.from, to: period.to } : {}),
+            ...(canOrder ? { status: 'READY' } : {}),
+          })) as any[];
           found.push(...part);
         }
         found.sort((x, y) => x.production_date.localeCompare(y.production_date) || x.code.localeCompare(y.code));
-        const what = matched.length === strains.length ? 'lô' : `lô ${matched.map((s) => `${s.name} (${s.code})`).join(' / ')}`;
-        const when = `${fmtDate(period.from)}${period.from === period.to ? '' : ` – ${fmtDate(period.to)}`}`;
-        if (!found.length) return { kind: 'text', text: `Không có ${what} nào có ngày cấy ${when}.` };
-        const shown = found.slice(0, 12).map((b) => `${b.code} (${b.total_kg}kg${matched.length === strains.length || matched.length > 1 ? `, ${b.strain_name}` : ''}, còn ${b.stock} bịch)`);
-        return { kind: 'text', text: `Có ${found.length} ${what} có ngày cấy ${when}: ${shown.join('; ')}${found.length > shown.length ? `; … (+${found.length - shown.length} lô nữa)` : ''}.` };
+        const what = `${matched.length === strains.length ? 'lô' : `lô ${matched.map((s) => `${s.name} (${s.code})`).join(' / ')}`}${canOrder ? ' còn hàng, có thể đặt' : ''}`;
+        const when = period ? ` có ngày cấy ${fmtDate(period.from)}${period.from === period.to ? '' : ` – ${fmtDate(period.to)}`}` : '';
+        if (!found.length) return { kind: 'text', text: `Không có ${what} nào${when}.` };
+        const shown = found.slice(0, 12).map((b) => `${b.code} (${b.total_kg}kg${matched.length === strains.length || matched.length > 1 ? `, ${b.strain_name}` : ''}, cấy ${fmtDate(b.production_date)}, còn ${b.stock} bịch)`);
+        return { kind: 'text', text: `Có ${found.length} ${what}${when}${period ? '' : ' (tất cả các ngày)'}: ${shown.join('; ')}${found.length > shown.length ? `; … (+${found.length - shown.length} lô nữa)` : ''}.` };
       }
       const lines: string[] = [];
       for (const s of matched) {
@@ -257,21 +269,19 @@ export class RuleProvider implements LlmProvider {
         return { kind: 'text', text: `Có ${st.items_total} đơn đặt phôi${strainName ? ` ${strainName}` : ''} hẹn lấy ${when}, tổng ${st.reserved} bịch:\n${rows.join('\n')}${more}` };
       }
 
-      let from = `${today.slice(0, 7)}-01`;
-      let to = lastDay(today);
+      // Không nói ngày cụ thể => KHÔNG giới hạn ngày (thống kê tất cả các ngày).
       const period = extractPeriod(raw, today);
-      if (period) ({ from, to } = period);
-      const args: Record<string, any> = { from, to };
+      const args: Record<string, any> = period ? { from: period.from, to: period.to } : {};
       if (phrase) args.strain = phrase;
       // trạng thái bịch: đã bán / đã đặt trước / tồn kho chưa đặt
       if (/\b(da ban|ban duoc)\b/.test(n)) args.bucket = 'SOLD';
-      else if (/\b(da dat|dat truoc)\b/.test(n) && !/chua (bi )?dat/.test(n)) args.bucket = 'RESERVED';
-      else if (/(chua (bi )?dat|ton kho|con lai|san co)/.test(n)) args.bucket = 'AVAILABLE';
+      else if (CAN_ORDER_RE.test(n) || /(chua (bi )?dat|ton kho|con lai|san co)/.test(n)) args.bucket = 'AVAILABLE';
+      else if (/\b(da dat|dat truoc)\b/.test(n)) args.bucket = 'RESERVED';
       const st = (await i.runRead('get_stats', args)) as any;
       if (st.error) return { kind: 'text', text: st.error };
       const label = { AVAILABLE: 'tồn chưa đặt', RESERVED: 'đã đặt', SOLD: 'đã bán' } as const;
       const strainName = st.strain_id ? strains.find((s) => s.id === st.strain_id)?.name : '';
-      const head = `Thống kê ${fmtDate(from)}${from === to ? '' : ` – ${fmtDate(to)}`}${strainName ? ` (${strainName})` : ''}${args.bucket ? ` • ${label[args.bucket as keyof typeof label]}` : ''}: ${st.total_batches} lô, ${st.total_planted} bịch cấy, đã bán ${st.sold}, đã đặt ${st.reserved}, tồn kho ${st.stock}.`;
+      const head = `Thống kê ${period ? `${fmtDate(period.from)}${period.from === period.to ? '' : ` – ${fmtDate(period.to)}`}` : 'tất cả các ngày'}${strainName ? ` (${strainName})` : ''}${args.bucket ? ` • ${label[args.bucket as keyof typeof label]}` : ''}: ${st.total_batches} lô, ${st.total_planted} bịch cấy, đã bán ${st.sold}, đã đặt ${st.reserved}, tồn kho ${st.stock}.`;
       const rows = (st.items as any[]).slice(0, 8).map((x) => `• ${x.batch_code} ${x.strain_name}: ${label[x.bucket as keyof typeof label]} ${x.quantity} bịch${x.customer ? ` (${x.customer})` : ''}${x.pickup_date ? `, hẹn lấy ${fmtDate(x.pickup_date)}` : ''} ${x.link}`);
       const more = st.items_total > rows.length ? `\n(+${st.items_total - rows.length} dòng nữa, mở trang Thống kê để xem đủ)` : '';
       return { kind: 'text', text: head + (rows.length ? '\n' + rows.join('\n') + more : '') };

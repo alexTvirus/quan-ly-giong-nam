@@ -30,7 +30,7 @@ export type MushroomStore = {
   assistantInput: string; setAssistantInput: (v: string) => void;
   listening: boolean;
   chat: ChatMessage[]; chatBusy: boolean; sendChat: (text?: string) => Promise<void>; answerConfirm: (yes: boolean) => Promise<void>; resetChat: () => void;
-  openStats: (from: string, to: string, strainId?: number, bucket?: string, status?: string) => void;
+  openStats: (from: string | undefined, to: string | undefined, strainId?: number, bucket?: string, status?: string) => void;
   openKho: (f: { strain_id?: number; from?: string; to?: string; status?: string; q?: string; pickup_from?: string; pickup_to?: string }) => void;
   settings: DashboardSettings; draftSettings: DashboardSettings; setDraftSettings: (v: DashboardSettings) => void;
   adminSaving: boolean; adminMsg: string;
@@ -533,8 +533,9 @@ export function MushroomProvider({ children }: { children: React.ReactNode }) {
     setChat([WELCOME]); setConversationId(undefined);
     try { localStorage.removeItem('qlgn_conversation'); } catch { /* bỏ qua */ }
   }
-  function openStats(from: string, to: string, strainId?: number, bucket?: string, status?: string) {
-    setStTu(from); setStDen(to);
+  function openStats(from: string | undefined, to: string | undefined, strainId?: number, bucket?: string, status?: string) {
+    // Trợ lý tìm "tất cả các ngày" (không có ngày) => mở Thống kê với khoảng ngày rất rộng.
+    setStTu(from ?? '2000-01-01'); setStDen(to ?? '2099-12-31');
     const g = strainId ? giongs.find(x => x.id === strainId) : undefined;
     setStGiong(g ? g.ma : 'all');
     setStBucket(bucket === 'AVAILABLE' || bucket === 'RESERVED' || bucket === 'SOLD' ? bucket : 'all');

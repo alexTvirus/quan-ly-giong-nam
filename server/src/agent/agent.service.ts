@@ -24,7 +24,7 @@ export type AgentState = {
   sources: string[];
 };
 export type UiLink =
-  | { type: 'open_stats'; from: string; to: string; strain_id?: number; bucket?: string; status?: string }
+  | { type: 'open_stats'; from?: string; to?: string; strain_id?: number; bucket?: string; status?: string }
   | { type: 'open_kho'; strain_id?: number; from?: string; to?: string; status?: string; q?: string; pickup_from?: string; pickup_to?: string; count: number }
   | { type: 'open_batch'; code: string; label?: string };
 
@@ -47,7 +47,7 @@ export function buildLinks(reads: { name: string; args: any; out: unknown }[]): 
   } else if (stats) {
     const o = stats.out as any;
     links.push({
-      type: 'open_stats', from: o.from, to: o.to,
+      type: 'open_stats', ...(o.from ? { from: o.from } : {}), ...(o.to ? { to: o.to } : {}),
       ...(o.strain_id ? { strain_id: o.strain_id } : {}),
       ...(o.bucket && o.bucket !== 'ALL' ? { bucket: o.bucket } : {}),
       ...(stats.args.status ? { status: String(stats.args.status).toUpperCase() } : {}),

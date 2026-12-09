@@ -119,3 +119,8 @@ tool chạy dưới quyền đúng người đó (nhân viên không hủy đư�
   - Trợ lý: "Đơn nào hẹn lấy ngày 20/12?", "Tìm đơn đặt phôi hẹn lấy từ 18/12 đến 22/12", "đơn hẹn lấy của sò tím 30 trong 7 ngày tới" (N ngày tới = hôm nay → hôm nay + N; không nói khoảng nào = từ hôm nay trở đi). Trả danh sách + link mở Phòng quản lý giống đã lọc sẵn theo ngày hẹn lấy. Câu *lệnh đặt* có "hẹn lấy" (vd "Đặt 2 bịch lô … cho chị Hoa hẹn lấy 25/12") vẫn là lệnh ghi có xác nhận.
   - Sửa kèm: dò tên giống bỏ chữ "tìm" (trước đây "Tìm …" bị nhầm với "Sò **tím** 30" vì bỏ dấu).
 - **Trang chủ — "Lô sắp sẵn bán"**: hiển thị N lô **mới nhất theo ngày tạo lô** (`created_at`, trước đây: 3 lô gần ngày sẵn bán nhất). Vẫn chỉ gồm lô chưa hủy, còn tồn, có ngày sẵn bán chưa qua. N cấu hình ở **Admin → "Danh sách Lô sắp sẵn bán → Số lô hiển thị"** (1–50, mặc định 10), lưu trong cài đặt `soLoTrangChu` (`GET/PUT /api/settings`). Cài đặt cũ chưa có trường này tự dùng 10.
+
+## Trợ lý: không nói ngày = tất cả các ngày; "có thể đặt phôi" = tìm lô còn hàng
+
+- Tìm / thống kê **không có ngày cụ thể** thì **không** thêm điều kiện ngày (trước đây thống kê tự lấy tháng hiện tại). `from`/`to` của `get_stats` giờ không bắt buộc; bỏ trống = mọi ngày. Link "Mở trang Thống kê" khi đó mở khoảng 2000–2099.
+- "tìm tất cả sò tím 30 (t30)" liệt kê lô ở mọi ngày. "…, có thể đặt phôi (trước)", "muốn đặt", "để đặt/mua" = **tìm lô còn hàng để đặt** (`list_batches status=READY` / thống kê `AVAILABLE`), khác "đã đặt trước" (các đơn đã có, `RESERVED`) và khác lệnh đặt (có số bịch/mã lô/người nhận). Đã thêm hướng dẫn tương ứng vào prompt Router/Thực thi cho chế độ LLM và vào bộ luật cho chế độ không LLM.

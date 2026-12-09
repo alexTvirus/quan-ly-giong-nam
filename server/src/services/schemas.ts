@@ -57,7 +57,7 @@ export const batchFilter = z.object({
 }).refine((v) => !v.pickup_from || !v.pickup_to || v.pickup_from <= v.pickup_to, { message: 'Ngày hẹn lấy: từ ngày không được sau đến ngày.' });
 
 export const statsFilter = z.object({
-  /** Khoảng ngày cấy / đặt / bán. Có thể bỏ trống khi đã lọc theo ngày hẹn lấy (pickup_from/pickup_to). */
+  /** Khoảng ngày cấy / đặt / bán. Bỏ trống = KHÔNG giới hạn ngày (tất cả các ngày). */
   from: isoDate.optional(),
   to: isoDate.optional(),
   /** Lọc theo NGÀY HẸN LẤY của đơn đặt phôi (chỉ đơn DAT_TRUOC). Khi dùng, kết quả chỉ gồm các đơn đặt trước. */
@@ -72,7 +72,6 @@ export const statsFilter = z.object({
   bucket: ci(['ALL', 'AVAILABLE', 'RESERVED', 'SOLD']).optional(),
   limit: z.coerce.number().int().min(1).max(1000).optional(),
 })
-  .refine((v) => !!(v.from && v.to) || !!(v.pickup_from || v.pickup_to), { message: 'Cần from và to (hoặc lọc theo ngày hẹn lấy pickup_from/pickup_to).' })
   .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'Ngày bắt đầu không được sau ngày kết thúc.' })
   .refine((v) => !v.pickup_from || !v.pickup_to || v.pickup_from <= v.pickup_to, { message: 'Ngày hẹn lấy: từ ngày không được sau đến ngày.' })
   .refine((v) => !(v.pickup_from || v.pickup_to) || !v.bucket || v.bucket === 'ALL' || v.bucket === 'RESERVED', { message: 'Lọc theo ngày hẹn lấy chỉ áp dụng cho đơn đặt trước (bucket=RESERVED).' });

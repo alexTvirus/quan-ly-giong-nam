@@ -7,7 +7,7 @@ export const TOOL_TREE = {
     label: 'Quản lý lô giống',
     groups: {
       batch_create: { label: 'Tạo lô giống mới', tools: ['list_strains', 'create_batch'] },
-      batch_query: { label: 'Tra cứu lô, tồn kho, chi tiết lô', tools: ['list_strains', 'list_batches', 'get_batch'] },
+      batch_query: { label: 'Tra cứu / tìm kiếm lô, tồn kho, lô còn hàng có thể đặt, chi tiết lô', tools: ['list_strains', 'list_batches', 'get_batch'] },
       batch_modify: { label: 'Chia lô (đặt trước / bán trực tiếp) hoặc hủy lô', tools: ['list_batches', 'get_batch', 'split_batch', 'cancel_batch'] },
     },
   },
